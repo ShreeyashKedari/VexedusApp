@@ -32,6 +32,9 @@ class MainActivity : Activity(), SensorEventListener {
     private var vrMode = false
     private var baseYaw = Float.NaN
     private var basePitch = 0f
+    private val sensorMatrix = FloatArray(9)
+    private val remappedMatrix = FloatArray(9)
+    private val orientationAngles = FloatArray(3)
     private lateinit var vrButton: Button
     private lateinit var lessonText: TextView
     private var lesson = 0
@@ -98,18 +101,18 @@ class MainActivity : Activity(), SensorEventListener {
     }
     override fun onResume() {
         super.onResume(); hideSystemUi(); glView.onResume()
-        rotationSensor?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        rotationSensor?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
     }
     override fun onPause() { sensorManager.unregisterListener(this); glView.onPause(); super.onPause() }
     override fun onSensorChanged(event: SensorEvent) {
         if (!vrMode || event.sensor.type != Sensor.TYPE_ROTATION_VECTOR) return
-        val matrix = FloatArray(9); SensorManager.getRotationMatrixFromVector(matrix, event.values)
-        val remapped = FloatArray(9); val rotation = windowManager.defaultDisplay.rotation
+        SensorManager.getRotationMatrixFromVector(sensorMatrix, event.values)
+        val rotation = windowManager.defaultDisplay.rotation
         val xAxis = if (rotation == 1 || rotation == 3) SensorManager.AXIS_Y else SensorManager.AXIS_X
         val yAxis = if (rotation == 1 || rotation == 3) SensorManager.AXIS_MINUS_X else SensorManager.AXIS_Y
-        SensorManager.remapCoordinateSystem(matrix, xAxis, yAxis, remapped)
-        val angles = FloatArray(3); SensorManager.getOrientation(remapped, angles)
-        val yaw = angles[0]; val pitch = angles[1]
+        SensorManager.remapCoordinateSystem(sensorMatrix, xAxis, yAxis, remappedMatrix)
+        SensorManager.getOrientation(remappedMatrix, orientationAngles)
+        val yaw = orientationAngles[0]; val pitch = orientationAngles[1]
         if (baseYaw.isNaN()) { baseYaw = yaw; basePitch = pitch }
         renderer.setHeadRotation(wrapAngle(yaw - baseYaw), (pitch - basePitch).coerceIn(-1.1f, 1.1f))
     }
@@ -189,79 +192,52 @@ private class BlackHoleRenderer : GLSurfaceView.Renderer {
         """
         private const val FRAGMENT = """
             #version 300 es
-            precision highp float;
+            precision mediump float;
             out vec4 fragColor;
             uniform vec2 uResolution;
             uniform float uTime;
             uniform float uYaw;
             uniform float uPitch;
             uniform float uEye;
-            const float PI=3.14159265359;
-            float hash21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123); }
-            float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hash21(i),hash21(i+vec2(1.,0.)),f.x),mix(hash21(i+vec2(0.,1.)),hash21(i+vec2(1.,1.)),f.x),f.y); }
-            float fbm(vec2 p){ float v=0.0,a=.5; for(int i=0;i<4;i++){v+=a*noise(p);p*=2.03;a*=.5;} return v; }
-            float accel(float u){ return -u+3.0*u*u; }
-            vec2 deriv(float u,float v){ return vec2(v,accel(u)); }
-            vec2 rk4(vec2 y,float h){ vec2 k1=deriv(y.x,y.y); vec2 k2=deriv(y.x+.5*h*k1.x,y.y+.5*h*k1.y); vec2 k3=deriv(y.x+.5*h*k2.x,y.y+.5*h*k2.y); vec2 k4=deriv(y.x+h*k3.x,y.y+h*k3.y); return y+(h/6.0)*(k1+2.0*k2+2.0*k3+k4); }
-            vec3 blackbody(float temp){
-              temp=clamp(temp,0.0,1.0);
-              vec3 cool=vec3(.20,.34,1.0), mid=vec3(1.0,.24,.035), hot=vec3(1.0,.91,.72), white=vec3(1.0,.99,.96);
-              return temp<.48?mix(cool,mid,temp/.48):temp<.83?mix(mid,hot,(temp-.48)/.35):mix(hot,white,(temp-.83)/.17);
-            }
-            vec3 stars(vec2 uv){
-              vec2 q=uv*vec2(240.0,150.0); vec2 id=floor(q), f=fract(q)-.5; float h=hash21(id);
-              float d=length(f-(vec2(hash21(id+7.1),hash21(id+3.7))-.5)*.55);
-              float star=(1.0-smoothstep(.012,.055,d))*step(.992,h);
-              float tw=.75+.25*sin(uTime*(1.0+hash21(id+2.0)*3.0)+h*20.0);
-              vec3 tint=mix(vec3(.48,.65,1.0),vec3(1.0,.72,.48),hash21(id+4.0));
-              return tint*star*tw*(.4+hash21(id+9.0)*2.4);
+            float hash21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+            float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash21(i),hash21(i+vec2(1.,0.)),f.x),mix(hash21(i+vec2(0.,1.)),hash21(i+vec2(1.,1.)),f.x),f.y);}
+            float fbm(vec2 p){float v=.57*noise(p);p*=2.02;v+=.29*noise(p);p*=2.03;v+=.14*noise(p);return v;}
+            vec3 stars(vec2 p){
+              vec2 g=p*vec2(115.0,78.0),id=floor(g),f=fract(g)-.5;
+              float h=hash21(id);vec2 off=vec2(hash21(id+3.1),hash21(id+8.7))-.5;
+              float d=length(f-off*.7),core=(1.0-smoothstep(.012,.052,d))*step(.987,h);
+              float tw=.78+.22*sin(uTime*(1.0+h*3.0)+h*40.0);
+              return mix(vec3(.48,.63,1.0),vec3(1.0,.72,.46),hash21(id+5.4))*core*tw*(.45+hash21(id+9.2)*2.0);
             }
             void main(){
-              vec2 q=(gl_FragCoord.xy/uResolution-.5)*2.0;
-              q.x*=uResolution.x/uResolution.y; q.x+=uYaw*.52 + uEye*.003; q.y-=uPitch*.52;
-              const float D=30.0; float fov=0.39; vec2 image=q*fov; float b=length(image)*D;
-              float u=1.0/D;
-              float radicand=max(0.0000001,1.0/(b*b+0.0001)-u*u+2.0*u*u*u);
-              float v=-sqrt(radicand); float phi=0.0;
-              bool turned=false, captured=false;
-              float diskGlow=0.0; vec3 diskColor=vec3(0.0); float inclination=1.12;
-              const float h=.022;
-              for(int i=0;i<170;i++){
-                vec2 old=vec2(u,v); float oldPhi=phi; vec2 nxt=rk4(old,h); u=nxt.x; v=nxt.y; phi+=h;
-                if(u>0.5){captured=true;break;}
-                if(v>0.0) turned=true;
-                bool crossNear=(oldPhi<inclination && phi>=inclination);
-                bool crossFar=(oldPhi<PI-inclination && phi>=PI-inclination);
-                if((crossNear||crossFar) && u>1.0/30.0 && u<1.0/6.0){
-                  float r=1.0/max(u,.0001);
-                  float temp=pow(6.0/r,0.75)*pow(max(.015,1.0-sqrt(6.0/r)),.25)*1.65;
-                  float orbital=sqrt(1.0/r);
-                  float doppler=pow(1.0+0.72*orbital*(crossNear?1.0:-1.0),3.0);
-                  float emiss=clamp(temp,0.0,1.25);
-                  float turbulence=.78+.22*fbm(vec2(phi*19.0-uTime*.22,r*.75+uTime*.11));
-                  diskGlow+=doppler*turbulence*(.13+1.2*emiss);
-                  diskColor+=blackbody(emiss)*doppler*turbulence*(.10+.75*emiss);
-                }
-                if(turned && u<.0008) break;
-                if(phi>3.6 && turned) break;
-              }
-              float critical=5.1961524;
-              float photonRing=exp(-pow((b-critical)/.075,2.0));
-              float halo=exp(-pow((b-critical)/1.05,2.0));
-              float bgAngle=atan(b,D)+phi;
-              vec2 bgUv=vec2(atan(image.y,image.x)/PI + bgAngle*.36, bgAngle*.42 + image.y*.08);
-              vec3 background=vec3(.0015,.0025,.008)+stars(bgUv+vec2(.002*uTime,.0));
-              float neb=fbm(bgUv*5.0+vec2(0.0,uTime*.006));
-              background+=vec3(.012,.022,.065)*smoothstep(.48,.82,neb);
-              if(captured) background=vec3(0.0);
-              vec3 col=background;
-              col+=diskColor*(1.0+diskGlow*.22);
-              col+=vec3(1.0,.78,.53)*photonRing*(.75+.18*sin(uTime*1.4+b*3.0));
-              col+=vec3(.12,.30,.72)*halo*.18;
-              float redshift=clamp(1.0-1.8/max(b,5.3),.55,1.0); col*=redshift;
-              col=col/(1.0+col); col=pow(max(col,vec3(0.0)),vec3(.88));
-              col=mix(col,col*vec3(1.08,.98,.91),.28);
-              float vignette=1.0-.22*smoothstep(.45,1.45,length(q)); col*=vignette;
+              vec2 uv=gl_FragCoord.xy/uResolution-.5;uv.x*=uResolution.x/uResolution.y;
+              uv.x+=uYaw*.34+uEye*.004;uv.y-=uPitch*.34;
+              float r=length(uv),safeR=max(r,.025);vec2 dir=uv/safeR;
+              // Fast screen-space approximation of gravitational lensing.
+              vec2 warped=uv+dir*(.025/(r*r+.045));
+              vec2 skyUv=warped*vec2(1.0,.82)+vec2(uTime*.0008,0.0);
+              float neb=fbm(skyUv*5.5+vec2(0.0,uTime*.003));
+              vec3 col=vec3(.0015,.0028,.009)+vec3(.012,.021,.052)*smoothstep(.43,.79,neb)+stars(skyUv);
+              // Inclined, turbulent accretion disk.
+              float diskR=length(vec2(uv.x,uv.y/.29));
+              float band=smoothstep(.78,.68,diskR)*smoothstep(.25,.34,diskR);
+              float inner=smoothstep(.39,.30,diskR),outer=1.0-smoothstep(.68,.82,diskR);
+              float turb=.48+.52*fbm(vec2(atan(uv.y,uv.x)*8.0-diskR*19.0-uTime*.16,diskR*23.0+uTime*.08));
+              float approach=.52+.48*cos(atan(uv.y,uv.x)-.35);
+              float doppler=mix(.42,1.75,pow(clamp(approach,0.0,1.0),2.0));
+              float heat=clamp(1.0-(diskR-.30)*1.65,0.0,1.0);
+              vec3 diskColor=mix(vec3(1.0,.19,.025),vec3(1.0,.78,.40),heat);
+              diskColor=mix(diskColor,vec3(.52,.70,1.0),smoothstep(.56,.32,diskR)*.35);
+              col+=diskColor*band*inner*outer*turb*doppler*2.4;
+              // Photon ring, gravitational halo and event-horizon shadow.
+              col+=vec3(1.0,.72,.39)*exp(-pow((r-.205)/.010,2.0))*1.5;
+              col+=vec3(.12,.30,.72)*exp(-pow((r-.235)/.055,2.0))*.22;
+              float shadow=1.0-smoothstep(.176,.188,r);
+              col=mix(col,vec3(.0001,.0001,.0002),shadow);
+              float secondaryR=length(vec2(uv.x,(abs(uv.y)-.22)/.13));
+              col+=vec3(1.0,.34,.10)*exp(-pow((secondaryR-.67)/.035,2.0))*smoothstep(.19,.24,r)*.22;
+              col*=1.0-.24*smoothstep(.55,1.35,r);
+              col=col/(1.0+col);col=pow(max(col,vec3(0.0)),vec3(.88));
               fragColor=vec4(col,1.0);
             }
         """
