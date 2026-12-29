@@ -33,9 +33,13 @@ jobs:
           curl -fL --retry 3 https://cdn.jsdelivr.net/gh/organui/heart-3d@c72ce6654ff8e282942f97750d3104f55ef4fc3d/public/models/heart.glb -o app/src/main/assets/heart.glb
           curl -fL --retry 3 "https://mint.gg/free-3d-models/human-heart-and-lungs-model?download=glb" -o app/src/main/assets/heart-lungs.glb
           curl -fL --retry 3 "https://mint.gg/free-3d-models/heart-cross-section-model?download=glb" -o app/src/main/assets/heart-cross-section.glb
-          test "$(wc -c < app/src/main/assets/heart-lungs.glb)" -gt 500000
-          test "$(wc -c < app/src/main/assets/heart-cross-section.glb)" -gt 500000
+          test "$(wc -c < app/src/main/assets/heart-lungs.glb)" -gt 200000
+          test "$(wc -c < app/src/main/assets/heart-cross-section.glb)" -gt 200000
           test "$(wc -c < app/src/main/assets/heart.glb)" -gt 100000
+          for model in heart-lungs.glb heart-cross-section.glb heart.glb; do
+            magic="$(od -An -tx1 -N4 "app/src/main/assets/$model" | tr -d ' \n')"
+            test "$magic" = "676c5446"
+          done
       - name: Restore persistent release signing key
         if: env.VEXEDUS_SIGNING_BUNDLE != ''
         run: |
