@@ -26,6 +26,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
     private var ttsReady = false
     private var tracking = false
     private val rotationMatrix = FloatArray(9)
+    private val remappedRotationMatrix = FloatArray(9)
     private val orientationQuaternion = FloatArray(4)
     private val assetLoader by lazy {
         WebViewAssetLoader.Builder()
@@ -99,7 +100,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
 
     override fun onSensorChanged(event: SensorEvent) {
         if (!tracking || event.sensor.type != Sensor.TYPE_ROTATION_VECTOR) return
-        SensorManager.getQuaternionFromVector(orientationQuaternion, event.values)
+        // Convert the sensor's natural-device axes into the current screen axes.
+        // Without this remap, landscape VR viewers can appear not to track correctly.
+        SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+        val rotation = windowManager.defaultDisplay.rotation
+        val (axisX, axisY) = when (rotation) {
+            android.view.Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
+            android.view.Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
+            android.view.Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
+            else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+        }
+        SensorManager.remapCoordinateSystem(rotationMatrix, axisX, axisY, remappedRotationMatrix)
+        matrixToQuaternion(remappedRotationMatrix, orientationQuaternion)
         val w = orientationQuaternion[0].toDouble()
         val x = orientationQuaternion[1].toDouble()
         val y = orientationQuaternion[2].toDouble()
@@ -108,6 +120,36 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
             if (::web.isInitialized) web.evaluateJavascript("if(window.onHeadPose)window.onHeadPose($w,$x,$y,$z);", null)
         }
     }
+
+    private fun matrixToQuaternion(m: FloatArray, q: FloatArray) {
+        val trace = m[0] + m[4] + m[8]
+        if (trace > 0f) {
+            val s = kotlin.math.sqrt(trace + 1f) * 2f
+            q[0] = 0.25f * s
+            q[1] = (m[7] - m[5]) / s
+            q[2] = (m[2] - m[6]) / s
+            q[3] = (m[3] - m[1]) / s
+        } else if (m[0] > m[4] && m[0] > m[8]) {
+            val s = kotlin.math.sqrt(1f + m[0] - m[4] - m[8]) * 2f
+            q[0] = (m[7] - m[5]) / s
+            q[1] = 0.25f * s
+            q[2] = (m[1] + m[3]) / s
+            q[3] = (m[2] + m[6]) / s
+        } else if (m[4] > m[8]) {
+            val s = kotlin.math.sqrt(1f + m[4] - m[0] - m[8]) * 2f
+            q[0] = (m[2] - m[6]) / s
+            q[1] = (m[1] + m[3]) / s
+            q[2] = 0.25f * s
+            q[3] = (m[5] + m[7]) / s
+        } else {
+            val s = kotlin.math.sqrt(1f + m[8] - m[0] - m[4]) * 2f
+            q[0] = (m[3] - m[1]) / s
+            q[1] = (m[2] + m[6]) / s
+            q[2] = (m[5] + m[7]) / s
+            q[3] = 0.25f * s
+        }
+    }
+
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     private fun hideSystemUi() {
