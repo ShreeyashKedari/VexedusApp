@@ -263,54 +263,87 @@ private class BlackHoleRenderer : GLSurfaceView.Renderer {
         """
         private const val FRAGMENT = """
             #version 300 es
-            precision mediump float;
+            precision highp float;
             out vec4 fragColor;
             uniform vec2 uResolution;
             uniform float uTime;
             uniform float uYaw;
             uniform float uPitch;
             uniform float uEye;
-            float hash21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-            float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash21(i),hash21(i+vec2(1.,0.)),f.x),mix(hash21(i+vec2(0.,1.)),hash21(i+vec2(1.,1.)),f.x),f.y);}
-            float fbm(vec2 p){float v=.57*noise(p);p*=2.02;v+=.29*noise(p);p*=2.03;v+=.14*noise(p);return v;}
-            vec3 stars(vec2 p){
-              vec2 g=p*vec2(115.0,78.0),id=floor(g),f=fract(g)-.5;
-              float h=hash21(id);vec2 off=vec2(hash21(id+3.1),hash21(id+8.7))-.5;
-              float d=length(f-off*.7),core=(1.0-smoothstep(.012,.052,d))*step(.987,h);
-              float tw=.78+.22*sin(uTime*(1.0+h*3.0)+h*40.0);
-              return mix(vec3(.48,.63,1.0),vec3(1.0,.72,.46),hash21(id+5.4))*core*tw*(.45+hash21(id+9.2)*2.0);
+
+            float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+            float noise(vec3 x){
+              vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+              return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+                         mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);
+            }
+            vec3 sky(vec3 d){
+              float n=noise(d*18.0)+.48*noise(d*43.0)+.2*noise(d*91.0);
+              float cloud=smoothstep(.72,1.32,n);
+              vec3 nebula=mix(vec3(.006,.012,.035),vec3(.12,.055,.20),cloud);
+              nebula+=vec3(.015,.045,.11)*smoothstep(.82,1.28,noise(d*31.0+vec3(3.1,8.2,1.7)));
+              vec3 cell=floor(d*vec3(310.0,210.0,310.0));
+              float h=hash(cell);
+              float star=pow(max(h-.992,0.0)*125.0,3.0);
+              float warm=hash(cell+7.3);
+              return nebula+star*mix(vec3(.48,.67,1.0),vec3(1.0,.72,.43),warm);
+            }
+            mat3 rotY(float a){float c=cos(a),s=sin(a);return mat3(c,0.,-s,0.,1.,0.,s,0.,c);}
+            mat3 rotX(float a){float c=cos(a),s=sin(a);return mat3(1.,0.,0.,0.,c,s,0.,-s,c);}
+            vec3 diskEmission(vec3 p, vec3 ray){
+              float r=length(p.xz);
+              float radial=smoothstep(1.08,1.32,r)*(1.0-smoothstep(3.35,3.75,r));
+              float turbulence=.68+.32*noise(vec3(p.xz*5.2,uTime*.10));
+              float hot=pow(clamp(1.35/(r+.22),0.0,1.0),1.45);
+              float angle=atan(p.z,p.x);
+              float doppler=clamp(.48+1.05*cos(angle-.55),.22,1.7);
+              vec3 color=mix(vec3(1.0,.16,.025),vec3(1.0,.83,.53),smoothstep(.2,.9,hot));
+              color=mix(color,vec3(.50,.68,1.0),smoothstep(.6,1.0,hot)*.20);
+              float filament=.72+.28*sin(angle*34.0-r*16.0-uTime*.9+noise(vec3(p.xz*11.0,0.0))*3.0);
+              return color*radial*turbulence*filament*doppler*(.55+hot*2.6);
             }
             void main(){
-              vec2 uv=gl_FragCoord.xy/uResolution-.5;uv.x*=uResolution.x/uResolution.y;
-              uv.x+=uYaw*.34+uEye*.004;uv.y-=uPitch*.34;
-              float r=length(uv),safeR=max(r,.025);vec2 dir=uv/safeR;
-              // Fast screen-space approximation of gravitational lensing.
-              vec2 warped=uv+dir*(.025/(r*r+.045));
-              vec2 skyUv=warped*vec2(1.0,.82)+vec2(uTime*.0008,0.0);
-              float neb=fbm(skyUv*5.5+vec2(0.0,uTime*.003));
-              vec3 col=vec3(.0015,.0028,.009)+vec3(.012,.021,.052)*smoothstep(.43,.79,neb)+stars(skyUv);
-              // Inclined, turbulent accretion disk.
-              float diskR=length(vec2(uv.x,uv.y/.29));
-              float band=smoothstep(.78,.68,diskR)*smoothstep(.25,.34,diskR);
-              float inner=smoothstep(.39,.30,diskR),outer=1.0-smoothstep(.68,.82,diskR);
-              float turb=.48+.52*fbm(vec2(atan(uv.y,uv.x)*8.0-diskR*19.0-uTime*.16,diskR*23.0+uTime*.08));
-              float approach=.52+.48*cos(atan(uv.y,uv.x)-.35);
-              float doppler=mix(.42,1.75,pow(clamp(approach,0.0,1.0),2.0));
-              float heat=clamp(1.0-(diskR-.30)*1.65,0.0,1.0);
-              vec3 diskColor=mix(vec3(1.0,.19,.025),vec3(1.0,.78,.40),heat);
-              diskColor=mix(diskColor,vec3(.52,.70,1.0),smoothstep(.56,.32,diskR)*.35);
-              col+=diskColor*band*inner*outer*turb*doppler*2.4;
-              // Photon ring, gravitational halo and event-horizon shadow.
-              col+=vec3(1.0,.72,.39)*exp(-pow((r-.205)/.010,2.0))*1.5;
-              col+=vec3(.12,.30,.72)*exp(-pow((r-.235)/.055,2.0))*.22;
-              float shadow=1.0-smoothstep(.176,.188,r);
-              col=mix(col,vec3(.0001,.0001,.0002),shadow);
-              float secondaryR=length(vec2(uv.x,(abs(uv.y)-.22)/.13));
-              col+=vec3(1.0,.34,.10)*exp(-pow((secondaryR-.67)/.035,2.0))*smoothstep(.19,.24,r)*.22;
-              col*=1.0-.24*smoothstep(.55,1.35,r);
-              col=col/(1.0+col);col=pow(max(col,vec3(0.0)),vec3(.88));
+              vec2 q=(gl_FragCoord.xy-.5*uResolution)/uResolution.y;
+              vec3 ro=vec3(0.0,0.12,6.8);
+              vec3 rd=normalize(vec3(q.x*1.18,q.y*1.18,-1.75));
+              rd=rotY(uYaw+uEye*.018)*rotX(-uPitch)*rd;
+              ro=rotY(uYaw+uEye*.018)*rotX(-uPitch)*ro;
+              // 3D closest-approach lensing: bend the outgoing ray by the
+              // Schwarzschild weak-field deflection, then intersect the scene.
+              float tClosest=max(0.0,-dot(ro,rd));
+              vec3 closest=ro+rd*tClosest;
+              float impact=max(length(closest),.001);
+              vec3 toward=-normalize(closest);
+              float deflection=clamp(2.0/impact,0.0,1.15);
+              vec3 bent=normalize(rd*cos(deflection)+toward*sin(deflection));
+              // Event horizon sphere intersection and photon-sphere glow.
+              float b=length(cross(ro,rd));
+              float shadow=1.0-smoothstep(1.00,1.055,b);
+              vec3 col=sky(bent);
+              // Tilted 3D accretion disk: ray/plane intersection.
+              vec3 normal=normalize(vec3(.10,.91,.40));
+              float denom=dot(rd,normal);
+              if(abs(denom)>.0005){
+                float t=-dot(ro,normal)/denom;
+                if(t>0.0){
+                  vec3 hit=ro+rd*t;
+                  col+=diskEmission(hit,rd);
+                }
+              }
+              // Lensed upper/lower disk images and a narrow photon ring.
+              float ring=exp(-pow((b-1.50)/.055,2.0));
+              col+=vec3(1.0,.70,.34)*ring*1.8;
+              col+=vec3(.13,.30,.72)*exp(-pow((b-1.78)/.30,2.0))*.24;
+              // A second, faint disk image is visible around the shadow edge.
+              float secondary=exp(-pow((b-1.68)/.12,2.0));
+              col+=vec3(1.0,.31,.08)*secondary*.16;
+              col=mix(col,vec3(.00002,.00001,.00004),shadow);
+              float vignette=1.0-.22*smoothstep(.48,1.15,length(q));
+              col*=vignette;
+              col=col/(1.0+col);
+              col=pow(max(col,vec3(0.0)),vec3(.88));
               fragColor=vec4(col,1.0);
             }
-        """
+        """"
     }
 }
