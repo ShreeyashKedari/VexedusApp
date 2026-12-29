@@ -1,8 +1,9 @@
+import java.util.Properties
+
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
 }
-import java.util.Properties
 
 def releaseSigning = new Properties()
 def releaseSigningFile = rootProject.file("signing.properties")
