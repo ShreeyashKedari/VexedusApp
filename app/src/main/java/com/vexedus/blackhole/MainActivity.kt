@@ -38,6 +38,8 @@ class MainActivity : Activity(), SensorEventListener {
     private val sensorMatrix = FloatArray(9)
     private val remappedMatrix = FloatArray(9)
     private val orientationAngles = FloatArray(3)
+    private var filteredYaw = 0f
+    private var filteredPitch = 0f
     private lateinit var vrButton: Button
     private lateinit var audioButton: Button
     private var audioEnabled = true
@@ -64,6 +66,8 @@ class MainActivity : Activity(), SensorEventListener {
         val root = FrameLayout(this)
         glView = GLSurfaceView(this)
         glView.setEGLContextClientVersion(3)
+        glView.setPreserveEGLContextOnPause(true)
+        glView.setEGLConfigChooser(8, 8, 8, 8, 16, 0)
         renderer = BlackHoleRenderer()
         glView.setRenderer(renderer)
         glView.renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
@@ -114,7 +118,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
     override fun onResume() {
         super.onResume(); hideSystemUi(); glView.onResume()
-        rotationSensor?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
+        rotationSensor?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
         if (audioEnabled && ambience == null) ambience = AmbientAudio().also { it.start() }
     }
     override fun onPause() {
@@ -132,7 +136,11 @@ class MainActivity : Activity(), SensorEventListener {
         SensorManager.getOrientation(remappedMatrix, orientationAngles)
         val yaw = orientationAngles[0]; val pitch = orientationAngles[1]
         if (baseYaw.isNaN()) { baseYaw = yaw; basePitch = pitch }
-        renderer.setHeadRotation(wrapAngle(yaw - baseYaw), (pitch - basePitch).coerceIn(-1.1f, 1.1f))
+        val targetYaw = wrapAngle(yaw - baseYaw)
+        val targetPitch = (pitch - basePitch).coerceIn(-1.1f, 1.1f)
+        filteredYaw += wrapAngle(targetYaw - filteredYaw) * 0.22f
+        filteredPitch += (targetPitch - filteredPitch) * 0.22f
+        renderer.setHeadRotation(filteredYaw, filteredPitch)
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
     private fun wrapAngle(a: Float): Float { var x = a; while (x > PI.toFloat()) x -= (2*PI).toFloat(); while (x < -PI.toFloat()) x += (2*PI).toFloat(); return x }
@@ -307,7 +315,7 @@ private class BlackHoleRenderer : GLSurfaceView.Renderer {
               vec3 ro=vec3(0.0,0.12,6.8);
               vec3 rd=normalize(vec3(q.x*1.18,q.y*1.18,-1.75));
               rd=rotY(uYaw+uEye*.018)*rotX(-uPitch)*rd;
-              ro=rotY(uYaw+uEye*.018)*rotX(-uPitch)*ro;
+              // Keep the camera origin fixed; rotate only its viewing direction for 3DoF head tracking.
               // 3D closest-approach lensing: bend the outgoing ray by the
               // Schwarzschild weak-field deflection, then intersect the scene.
               float tClosest=max(0.0,-dot(ro,rd));
