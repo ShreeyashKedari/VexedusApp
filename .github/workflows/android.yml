@@ -43,35 +43,29 @@ jobs:
           curl -fL --retry 3 https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js -o app/src/main/assets/three.min.js
           curl -fL --retry 3 https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js -o app/src/main/assets/GLTFLoader.js
           curl -fL --retry 3 https://cdn.jsdelivr.net/gh/organui/heart-3d@c72ce6654ff8e282942f97750d3104f55ef4fc3d/public/models/heart.glb -o app/src/main/assets/heart.glb
-          curl -fL --retry 3 "https://mint.gg/free-3d-models/download/human-heart-and-lungs-model.glb" -o app/src/main/assets/heart-lungs.glb
-          curl -fL --retry 3 "https://mint.gg/free-3d-models/download/heart-cross-section-model.glb" -o app/src/main/assets/heart-cross-section.glb
-          curl -fL --retry 3 "https://mint.gg/free-3d-models/download/human-heart-atrium.glb" -o app/src/main/assets/heart-atrium.glb
-          curl -fL --retry 3 "https://mint.gg/free-3d-models/download/heart-valves-model.glb" -o app/src/main/assets/heart-valves.glb
-          curl -fL --retry 3 "https://mint.gg/examples/free-model-options/heart-display-pulse.glb" -o app/src/main/assets/heart-pulse.glb
-          test "$(wc -c < app/src/main/assets/heart-lungs.glb)" -gt 200000
-          test "$(wc -c < app/src/main/assets/heart-cross-section.glb)" -gt 200000
-          test "$(wc -c < app/src/main/assets/heart-atrium.glb)" -gt 200000
-          test "$(wc -c < app/src/main/assets/heart-valves.glb)" -gt 200000
-          test "$(wc -c < app/src/main/assets/heart-pulse.glb)" -gt 200000
-          test "$(wc -c < app/src/main/assets/heart.glb)" -gt 100000
-          for model in heart-lungs.glb heart-cross-section.glb heart-atrium.glb heart-valves.glb heart-pulse.glb heart.glb; do
-            magic="$(xxd -p -l 4 "app/src/main/assets/$model" | tr -d '\\n')"
-            echo "$model: $(wc -c < "app/src/main/assets/$model") bytes; magic=$magic"
-            test "$magic" = "676c5446"
-          done
+          test "$(wc -c < app/src/main/assets/heart.glb)" -gt 1000000
+          magic="$(xxd -p -l 4 app/src/main/assets/heart.glb | tr -d '\\n')"
+          echo "heart.glb: $(wc -c < app/src/main/assets/heart.glb) bytes; magic=$magic"
+          test "$magic" = "676c5446"
           python3 - <<'PY'
           import json, struct
           from pathlib import Path
-          p = Path("app/src/main/assets/heart-pulse.glb")
+          p = Path("app/src/main/assets/heart.glb")
           data = p.read_bytes()
           chunk_len, chunk_type = struct.unpack_from("<II", data, 12)
           if chunk_type != 0x4E4F534A:
-              raise SystemExit("heart-pulse.glb has no JSON chunk")
+              raise SystemExit("heart.glb has no JSON chunk")
           gltf = json.loads(data[20:20+chunk_len].decode("utf-8").rstrip(" \\0"))
-          clips = gltf.get("animations", [])
-          print(f"heart-pulse.glb: {len(clips)} animation clip(s)")
-          if not clips:
-              raise SystemExit("Animated heart asset has no glTF animation clips")
+          names = sorted(n.get("name", "") for n in gltf.get("nodes", []))
+          expected = sorted([
+              "aortic-arch", "ascending-aorta", "left-atrium", "left-coronary",
+              "left-ventricle", "pulmonary-trunk", "right-atrium", "right-coronary",
+              "right-ventricle", "superior-vena-cava", "ventricular-wall"
+          ])
+          print(f"heart.glb: {len(names)} named node(s): {names}")
+          if names != expected:
+              raise SystemExit(f"Unexpected heart.glb nodes: {names}")
+          print("heart.glb copyright:", gltf.get("asset", {}).get("copyright", ""))
           PY
       - name: Restore persistent release signing key
         if: env.VEXEDUS_SIGNING_BUNDLE != ''
