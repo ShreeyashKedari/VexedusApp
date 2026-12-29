@@ -1,20 +1,27 @@
-# VEXEDUS — Black Hole Expedition (Native Android prototype)
+# VEXEDUS — Virtual Experiential Education System
 
-This is a native Android Studio project, not a website. The scene is rendered directly by OpenGL ES 3.0 on the phone GPU. It has no runtime HTTP server, no web page, no CDN, and no network permission. Android's rotation-vector sensor drives the view in phone-headset mode.
+VEXEDUS is an offline-capable Android learning platform. The first curriculum experience is the Maharashtra HSC Class XII Biology topic Human Circulatory System / Human Heart.
 
-## Features
-- Native GLSurfaceView + OpenGL ES 3.0 fragment shader.
-- Numerical backward integration of Schwarzschild null-geodesic equations in the shader (u'' + u = 3Mu²).
-- Schwarzschild critical impact parameter b = 3√3 M, setting the photon-sphere/shadow scale.
-- Thin equatorial emitting disk with radial temperature profile and simplified Doppler brightening.
-- Procedural starfield, turbulent emission, photon-ring glow and filmic tone mapping.
-- Side-by-side phone VR and rotation-vector sensor tracking (3DoF; no positional tracking or lens-distortion calibration).
-- Six tutor explanations.
+## Platform shell
+- Home dashboard, curriculum browser, experience library, progress dashboard, student profile and assessments.
+- Coming-soon modules for Physics, Chemistry, Mathematics, Geography, brain, solar system, electricity and cell biology.
+- Local-device learning progress and quiz score.
+- Native Android Text-to-Speech bridge for narrated lessons.
+- The installed learning experience runs from local app assets without a runtime network connection.
 
-## Cloud APK build
-A GitHub Actions workflow builds a debug APK on pushes to main/master. Open **Actions**, select **Build VEXEDUS Android APK**, then download the **vexedus-black-hole-debug-apk** artifact after a successful run.
+## First interactive experience
+- Bundled Three.js runtime and GLB heart model.
+- Touch orbit and zoom, reset view and auto-rotation.
+- A designed 3D virtual laboratory environment.
+- Six guided lessons and an anatomy field guide.
+- Six-question knowledge check with instant feedback.
+- Voice narration using the Android system speech engine.
 
-The workflow uses JDK 17, Gradle 8.9, Android SDK 35 and runs :app:assembleDebug.
+## Build
+GitHub Actions downloads the pinned Three.js runtime, GLTFLoader and heart model during the build, bundles them into the APK, then runs the Android Gradle build.
 
-## Scientific limitations
-This is an educational approximation, not a full GR radiative-transfer renderer. It numerically integrates a Schwarzschild null-geodesic orbit equation in a 2D ray plane, with simplified camera geometry, disk crossing, emission, Doppler weighting and background mapping. It omits Kerr spin, polarization, plasma opacity, full 3D transfer and calibrated headset optics. The central dark region is a computed ray-capture shadow; the singularity is not visible because it is hidden behind the event horizon.
+## Third-party assets and attribution
+- Heart model: OrganUI heart-3d, using BodyParts3D source model, copyright Database Center for Life Science (DBCLS), CC BY 4.0. Bundled locally for offline use. Source project: https://github.com/organui/heart-3d
+- Three.js: https://threejs.org/ — MIT License. GLTFLoader is distributed as part of Three.js under the same license.
+
+The model is an educational visualization, not a diagnostic or clinical tool. Anatomy labels and lesson text should be reviewed against the current Maharashtra State Board textbook before formal classroom use.
