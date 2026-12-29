@@ -1,5 +1,4 @@
 name: Build VEXEDUS Android APK
-# VR, head-tracking, and content-update build
 on:
   workflow_dispatch:
   push:
@@ -7,8 +6,10 @@ on:
 permissions:
   contents: read
 jobs:
-  build-debug-apk:
+  build-android:
     runs-on: ubuntu-latest
+    env:
+      VEXEDUS_SIGNING_BUNDLE: ${{ secrets.VEXEDUS_SIGNING_BUNDLE }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -24,22 +25,38 @@ jobs:
           accept-android-sdk-licenses: true
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Download bundled 3D engine and anatomy asset
+      - name: Download bundled 3D engine and anatomical heart
         run: |
           mkdir -p app/src/main/assets
           curl -fL --retry 3 https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js -o app/src/main/assets/three.min.js
           curl -fL --retry 3 https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js -o app/src/main/assets/GLTFLoader.js
           curl -fL --retry 3 https://cdn.jsdelivr.net/gh/organui/heart-3d@c72ce6654ff8e282942f97750d3104f55ef4fc3d/public/models/heart.glb -o app/src/main/assets/heart.glb
           test "$(wc -c < app/src/main/assets/heart.glb)" -gt 100000
-          file app/src/main/assets/heart.glb
+      - name: Restore persistent release signing key
+        if: env.VEXEDUS_SIGNING_BUNDLE != ''
+        run: |
+          printf '%s' "$VEXEDUS_SIGNING_BUNDLE" | base64 --decode > /tmp/vexedus-signing.zip
+          unzip -oq /tmp/vexedus-signing.zip -d "$GITHUB_WORKSPACE"
+          test -s signing.properties
+          test -s vexedus-release.p12
+          chmod 600 signing.properties vexedus-release.p12
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Assemble debug APK
+      - name: Build signed release APK
+        if: env.VEXEDUS_SIGNING_BUNDLE != ''
+        run: gradle --no-daemon :app:assembleRelease
+      - name: Build temporary debug APK (first setup only)
+        if: env.VEXEDUS_SIGNING_BUNDLE == ''
         run: gradle --no-daemon :app:assembleDebug
-      - uses: actions/upload-artifact@v4
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
         with:
-          name: vexedus-education-system-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: vexedus-android-v1.2
+          path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Signing setup reminder
+        if: env.VEXEDUS_SIGNING_BUNDLE == ''
+        run: |
+          echo "::warning::VEXEDUS_SIGNING_BUNDLE is not configured. This APK is debug-signed and cannot update a different signing identity. Add the repository Actions secret to enable persistent release signing."
