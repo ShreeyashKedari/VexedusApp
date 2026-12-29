@@ -79,16 +79,16 @@ loader.load("https://appassets.androidplatform.net/assets/heart-lungs.glb",g=>{
  scene.add(chestModel);chestModel.visible=(lessonIndex===0);if(heart)heart.visible=!chestModel.visible;
 },undefined,e=>console.warn("Chest context model unavailable",e));
 let down=false,lastX=0,lastY=0;renderer.domElement.addEventListener("pointerdown",e=>{down=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener("pointerup",()=>down=false);renderer.domElement.addEventListener("pointercancel",()=>down=false);renderer.domElement.addEventListener("pointermove",e=>{if(!down||!heart)return;heart.rotation.y+=(e.clientX-lastX)*.009;heart.rotation.x+=(e.clientY-lastY)*.009;lastX=e.clientX;lastY=e.clientY});let lastTouch=0;renderer.domElement.addEventListener("touchmove",e=>{if(e.touches.length===2){const dx=e.touches[0].clientX-e.touches[1].clientX,dy=e.touches[0].clientY-e.touches[1].clientY,d=Math.hypot(dx,dy);if(lastTouch)camera.position.z=Math.max(2.5,Math.min(8,camera.position.z+(lastTouch-d)*.012));lastTouch=d}},{passive:true});renderer.domElement.addEventListener("touchend",()=>lastTouch=0);
-const frameMat=new THREE.MeshStandardMaterial({color:0xb9a8a1,transparent:true,opacity:.13,roughness:.85,side:THREE.DoubleSide});
+const frameMat=new THREE.MeshStandardMaterial({color:0xb9a8a1,transparent:true,opacity:.28,roughness:.85,side:THREE.DoubleSide});
 thoraxContext=new THREE.Group();
-const ribTube=(points,r=.022)=>{const curve=new THREE.CatmullRomCurve3(points.map(v=>new THREE.Vector3(v[0],v[1],v[2])));thoraxContext.add(new THREE.Mesh(new THREE.TubeGeometry(curve,28,r,7,false),frameMat))};
+const ribTube=(points,r=.045)=>{const curve=new THREE.CatmullRomCurve3(points.map(v=>new THREE.Vector3(v[0],v[1],v[2])));thoraxContext.add(new THREE.Mesh(new THREE.TubeGeometry(curve,28,r,7,false),frameMat))};
 for(let i=0;i<6;i++){const y=.82-i*.31;for(const s of [-1,1])ribTube([[s*.08,y,-.34],[s*.62,y+.10,-.12],[s*1.02,y+.04,.10],[s*.78,y-.10,.34],[s*.16,y-.12,.39]])}
 ribTube([[0,-1.02,-.38],[0,-.5,-.4],[0,0,-.4],[0,.5,-.4],[0,1.02,-.38]],.05);
 ribTube([[0,-.68,.40],[0,-.3,.42],[0,.1,.42],[0,.5,.40],[0,.72,.37]],.04);
 scene.add(thoraxContext);
-const cavity=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),new THREE.MeshStandardMaterial({color:0x754747,transparent:true,opacity:.22,roughness:1,side:THREE.BackSide,depthWrite:false}));
+const cavity=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),new THREE.MeshStandardMaterial({color:0x754747,transparent:true,opacity:.22,roughness:1,side:THREE.DoubleSide,depthWrite:false}));
 cavity.position.set(0,0,-.62);cavity.scale.set(1.58,1.72,.38);scene.add(cavity);
-const tissue=new THREE.Mesh(new THREE.SphereGeometry(1,40,28),new THREE.MeshStandardMaterial({color:0x512d32,transparent:true,opacity:.18,roughness:1,side:THREE.BackSide,depthWrite:false}));
+const tissue=new THREE.Mesh(new THREE.SphereGeometry(1,40,28),new THREE.MeshStandardMaterial({color:0x512d32,transparent:true,opacity:.18,roughness:1,side:THREE.DoubleSide,depthWrite:false}));
 tissue.position.set(0,-.05,-.86);tissue.scale.set(1.72,1.9,.30);scene.add(tissue);
 heartLabels=new THREE.Group();
 const makeLabel=(title)=>{const cv=document.createElement("canvas");cv.width=512;cv.height=128;const x=cv.getContext("2d");x.fillStyle="rgba(5,14,22,.92)";x.strokeStyle="#7de6dc";x.lineWidth=4;x.beginPath();x.moveTo(26,5);x.lineTo(486,5);x.quadraticCurveTo(507,5,507,26);x.lineTo(507,102);x.quadraticCurveTo(507,123,486,123);x.lineTo(26,123);x.quadraticCurveTo(5,123,5,102);x.lineTo(5,26);x.quadraticCurveTo(5,5,26,5);x.closePath();x.fill();x.stroke();x.font="600 42px system-ui";x.fillStyle="#f5fbff";x.textAlign="center";x.textBaseline="middle";x.fillText(title,256,64);const tex=new THREE.CanvasTexture(cv);tex.minFilter=THREE.LinearFilter;return new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false})};
