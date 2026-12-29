@@ -190,6 +190,88 @@
     { pos: [0.0, 0.06, 3.7], target: [0.0, -0.08, 0.05], rotY: -0.18, rotX: 0.05, cutaway: true, thorax: false, flow: true, valves: true, highlight: ["right-atrium", "left-atrium", "right-ventricle", "left-ventricle"], labels: ["right-atrium", "right-ventricle", "left-ventricle", "aortic-arch"] }
   ];
 
+  /* ---------------------- NeuroSync Core Intelligence ---------------------- */
+  const ns = (window.NeuroSyncEngineFactory && window.NeuroSyncHeartKnowledge && window.NeuroSyncPersistence)
+    ? window.NeuroSyncEngineFactory.createEngine({
+        knowledge: window.NeuroSyncHeartKnowledge,
+        storage: window.NeuroSyncPersistence.createLocalStorageAdapter(),
+        learnerId: "local-learner"
+      })
+    : null;
+  let activeAdaptiveSession = null; // { intervention, item } when running targeted NeuroSync check
+
+  function primaryConceptForLesson(idx) {
+    if (!ns) return null;
+    const map = ns.knowledge.curriculum.lessonConceptMap[idx];
+    return Array.isArray(map) && map.length > 0 ? map[0] : null;
+  }
+
+  function formatStrategy(s) {
+    const labels = {
+      direct: "Direct",
+      analogy: "Analogy",
+      "worked-example": "Worked Example",
+      socratic: "Socratic",
+      "demonstration-3d": "3D Demo",
+      retrieval: "Retrieval",
+      "spaced-revision": "Spaced Review"
+    };
+    return labels[s] || s || "Direct";
+  }
+
+  function formatStage(s) {
+    const labels = {
+      unassessed: "Unassessed",
+      introduced: "Introduced",
+      developing: "Developing",
+      competent: "Competent",
+      proficient: "Proficient",
+      advanced: "Advanced"
+    };
+    return labels[s] || s || "Unassessed";
+  }
+
+  function stageBadgeClass(s) {
+    if (s === "competent" || s === "proficient" || s === "advanced") return "badge-ok";
+    if (s === "developing") return "badge-brass";
+    if (s === "introduced") return "badge-live";
+    return "badge-planned";
+  }
+
+  function openExportSheet() {
+    if (!ns) { showToast("NeuroSync unavailable", "error"); return; }
+    const payload = ns.exportData();
+    const json = JSON.stringify(payload, null, 2);
+    const wrap = document.createElement("div");
+    const info = document.createElement("p");
+    info.className = "meta";
+    info.style.marginBottom = "8px";
+    info.textContent = "Stored strictly on-device (no cloud sync). Integrity: " + (payload.summary.integrityVerified ? "Verified" : "Tamper/corruption flagged") + " · Events: " + payload.summary.totalEvents + ".";
+    const pre = document.createElement("pre");
+    pre.className = "ns-export-pre";
+    pre.textContent = json.slice(0, 6000) + (json.length > 6000 ? "\n… (truncated preview; Copy copies full JSON)" : "");
+    wrap.append(info, pre);
+    openSheet({
+      eyebrow: "NEUROSYNC GOVERNANCE · ON-DEVICE",
+      title: "Learner Data & Provenance",
+      bodyNode: wrap,
+      actions: [
+        { label: "Close", cls: "btn-secondary" },
+        {
+          label: "Copy JSON",
+          cls: "btn-primary",
+          onClick: () => {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(json).then(() => showToast("Learner JSON copied", "ok")).catch(() => showToast("Copy unavailable", "error"));
+            } else {
+              showToast("Clipboard unavailable on this WebView");
+            }
+          }
+        }
+      ]
+    });
+  }
+
   /* ---------------------- Learning Progress State ---------------------- */
   let seen = new Set(readJson("vxSeen", []));
   let lessonIndex = Math.max(0, Math.min(lessons.length - 1, Number(localStorage.getItem("vxLastLesson") || 0)));
@@ -444,18 +526,30 @@
   }
 
   function renderHome() {
-    const pct = Math.round((seen.size / lessons.length) * 100);
+    const nsSummary = ns ? ns.getMasterySummary() : null;
+    const nextDec = ns ? ns.decide() : null;
+    const pct = nsSummary && nsSummary.totalConcepts > 0
+      ? Math.round((nsSummary.masteredCount / nsSummary.totalConcepts) * 100)
+      : 0;
     const hr = new Date().getHours();
     $("homeGreeting").textContent = hr < 12 ? "Good morning." : hr < 18 ? "Ready to explore." : "Evening study session.";
-    $("homeHeroMeta").textContent = "BIOLOGY · LESSON " + (lessonIndex + 1) + " OF " + lessons.length;
-    $("homeHeroTitle").textContent = lessons[lessonIndex].title;
-    $("homeHeroDesc").textContent = lessons[lessonIndex].text;
+    $("homeHeroMeta").textContent = nextDec
+      ? "NEUROSYNC · " + nextDec.action.replace(/-/g, " ").toUpperCase()
+      : "BIOLOGY · LESSON " + (lessonIndex + 1) + " OF " + lessons.length;
+    $("homeHeroTitle").textContent = nextDec ? nextDec.conceptTitle : lessons[lessonIndex].title;
+    $("homeHeroDesc").textContent = nextDec ? nextDec.reason : lessons[lessonIndex].text;
     $("homeResumeLabel").textContent = seen.size > 0 ? "Resume Lab" : "Start Lab";
     $("homeProgressPct").textContent = pct + "%";
     setRing($("homeProgressRing"), pct);
 
     const best = localStorage.getItem("vxBestScore");
-    $("homeQuizMeta").textContent = best !== null ? "Best score: " + best + "%" : questions.length + " questions ready";
+    if (nsSummary && nsSummary.activeMisconceptions > 0) {
+      $("homeQuizMeta").textContent = nsSummary.activeMisconceptions + " gap(s) flagged";
+    } else if (nsSummary && nsSummary.dueRevisions > 0) {
+      $("homeQuizMeta").textContent = nsSummary.dueRevisions + " revision due";
+    } else {
+      $("homeQuizMeta").textContent = best !== null ? "Best score: " + best + "%" : questions.length + " questions ready";
+    }
 
     // Horizontal lesson stepper
     const stepper = $("homeLessonStepper");
@@ -587,26 +681,64 @@
 
   function renderProgress() {
     const best = localStorage.getItem("vxBestScore");
-    const attempts = Number(localStorage.getItem("vxQuizAttempts") || 0);
-    const lessonWeight = (seen.size / lessons.length) * 70;
-    const quizWeight = best !== null ? (Number(best) / 100) * 30 : 0;
-    const mastery = Math.round(lessonWeight + quizWeight);
+    const nsSummary = ns ? ns.getMasterySummary() : null;
+    const masteryPct = nsSummary && nsSummary.totalConcepts > 0
+      ? Math.round((nsSummary.masteredCount / nsSummary.totalConcepts) * 100)
+      : 0;
 
-    setRing($("progressRing"), mastery);
-    $("progressPctLabel").textContent = mastery + "%";
+    setRing($("progressRing"), masteryPct);
+    $("progressPctLabel").textContent = masteryPct + "%";
     $("statLessons").textContent = seen.size + "/" + lessons.length;
+    if ($("statMastered")) $("statMastered").textContent = nsSummary ? (nsSummary.masteredCount + "/" + nsSummary.totalConcepts) : "0/8";
     $("statBestQuiz").textContent = best !== null ? best + "%" : "—";
-    $("statAttempts").textContent = String(attempts);
 
-    if (mastery === 100) {
-      $("progressTitle").textContent = "Heart module mastered";
-      $("progressSubtitle").textContent = "You explored every lesson and scored 100% on the check.";
-    } else if (seen.size === lessons.length) {
-      $("progressTitle").textContent = "All lessons explored";
-      $("progressSubtitle").textContent = "Take or retake the knowledge check to reach full mastery.";
+    if (nsSummary && nsSummary.masteredCount === nsSummary.totalConcepts) {
+      $("progressTitle").textContent = "All heart competencies demonstrated";
+      $("progressSubtitle").textContent = "Continue spaced revisions and transfer scenarios to retain mastery.";
+    } else if (nsSummary && nsSummary.activeMisconceptions > 0) {
+      $("progressTitle").textContent = nsSummary.activeMisconceptions + " misconception(s) flagged";
+      $("progressSubtitle").textContent = "NeuroSync recommends targeted follow-up checks in the Heart Lab.";
+    } else if (nsSummary && nsSummary.dueRevisions > 0) {
+      $("progressTitle").textContent = nsSummary.dueRevisions + " revision check(s) due";
+      $("progressSubtitle").textContent = "Quick recall checks keep long-term retention strong.";
+    } else if (nsSummary && nsSummary.developingCount > 0) {
+      $("progressTitle").textContent = "Building evidence-based mastery";
+      $("progressSubtitle").textContent = nsSummary.masteredCount + " mastered · " + nsSummary.developingCount + " developing · " + nsSummary.unassessedCount + " unassessed.";
     } else {
-      $("progressTitle").textContent = seen.size > 0 ? "Steady progress" : "Just getting started";
-      $("progressSubtitle").textContent = "Explore the remaining " + (lessons.length - seen.size) + " lesson(s) and complete the quiz.";
+      $("progressTitle").textContent = seen.size > 0 ? "Lessons explored — assess next" : "Just getting started";
+      $("progressSubtitle").textContent = "Take diagnostic checks to build real competency evidence.";
+    }
+
+    if ($("nsIntegrityBadge") && nsSummary) {
+      $("nsIntegrityBadge").textContent = (nsSummary.integrityVerified ? "Verified" : "Check flag") + " · " + nsSummary.totalEvents + " ev";
+    }
+
+    const compList = $("nsCompetencyList");
+    if (compList && nsSummary) {
+      compList.innerHTML = "";
+      nsSummary.concepts.forEach((c) => {
+        const row = document.createElement("button");
+        row.className = "list-row";
+        const est = c.inferredEstimate !== null ? Math.round(c.inferredEstimate * 100) + "%" : "—";
+        const unc = Math.round(c.uncertainty * 100) + "% unc.";
+        const retTxt = c.retentionStatus !== "none" ? " · Ret: " + c.retentionStatus : "";
+        const miscHtml = c.activeMisconceptions.length > 0
+          ? `<div class="ns-misc-note">Gap: ${c.activeMisconceptions[0].label}</div>`
+          : "";
+        row.innerHTML = `
+          <div class="list-row-main">
+            <strong>${c.title}</strong>
+            <div class="ns-comp-meta">Est: ${est} · Evidence: ${c.evidenceCount} · ${unc}${retTxt}</div>
+            ${miscHtml}
+          </div>
+          <div class="list-row-end"><span class="badge ${stageBadgeClass(c.stage)}">${formatStage(c.stage)}</span></div>
+        `;
+        row.addEventListener("click", () => {
+          lessonIndex = typeof c.lessonIndex === "number" ? c.lessonIndex : 0;
+          navigate("lab");
+        });
+        compList.appendChild(row);
+      });
     }
 
     const cl = $("progressChecklist");
@@ -617,7 +749,7 @@
       b.className = "list-row";
       b.innerHTML = `
         <span class="step-num" style="${done ? "background:var(--ok-soft);color:var(--ok)" : ""}">${done ? "✓" : i + 1}</span>
-        <div class="list-row-main"><strong>${l.title}</strong><small>${done ? "Explored" : "Not visited yet"}</small></div>
+        <div class="list-row-main"><strong>${l.title}</strong><small>${done ? "Explored (activity only)" : "Not visited yet"}</small></div>
         <div class="list-row-end"><svg class="ic ic-sm"><use href="#i-next"/></svg></div>
       `;
       b.addEventListener("click", () => {
@@ -631,17 +763,19 @@
   function confirmResetProgress() {
     openDialog({
       title: "Reset learning progress?",
-      message: "This clears all completed heart lessons and your saved quiz history from this device. Preferences stay intact.",
+      message: "This clears completed heart lessons, quiz history, and all on-device NeuroSync competency evidence. Preferences stay intact.",
       confirmLabel: "Reset Data",
       danger: true,
       onConfirm: () => {
         seen = new Set();
         lessonIndex = 0;
+        activeAdaptiveSession = null;
         localStorage.removeItem("vxSeen");
         localStorage.removeItem("vxLastLesson");
         localStorage.removeItem("vxScore");
         localStorage.removeItem("vxBestScore");
         localStorage.removeItem("vxQuizAttempts");
+        if (ns) ns.resetLearnerData();
         resetQuizState();
         renderProgress();
         renderHome();
@@ -651,17 +785,248 @@
     });
   }
 
-  /* ---------------------- Knowledge Check / Quiz ---------------------- */
+  /* ---------------------- Knowledge Check / Adaptive Assessment ---------------------- */
   function resetQuizState() {
     quizIndex = 0;
     quizScore = 0;
     answered = false;
     quizResults = [];
+    activeAdaptiveSession = null;
+  }
+
+  function startAdaptiveAssessment(decision) {
+    if (!ns) { navigate("quiz", { fresh: true }); return; }
+    const iv = ns.buildIntervention(decision);
+    const item = iv.followUpItemId ? ns.knowledge.getItem(iv.followUpItemId) : null;
+    if (!item) { navigate("quiz", { fresh: true }); return; }
+    activeAdaptiveSession = { intervention: iv, item };
+    answered = false;
+    navigate("quiz");
+  }
+
+  function appendConfidenceAndHint(card, item, stateObj) {
+    const confRow = document.createElement("div");
+    confRow.className = "ns-conf-row";
+    const lbl = document.createElement("span");
+    lbl.textContent = "Confidence (optional):";
+    confRow.appendChild(lbl);
+    [
+      { label: "Low", val: 0.3 },
+      { label: "Medium", val: 0.65 },
+      { label: "High", val: 0.95 }
+    ].forEach((c) => {
+      const cb = document.createElement("button");
+      cb.type = "button";
+      cb.className = "ns-conf-btn";
+      cb.textContent = c.label;
+      cb.addEventListener("click", () => {
+        if (answered) return;
+        stateObj.confidence = c.val;
+        confRow.querySelectorAll(".ns-conf-btn").forEach((x) => x.classList.remove("active"));
+        cb.classList.add("active");
+        feedback("tap", "tap");
+      });
+      confRow.appendChild(cb);
+    });
+    if (item && item.hint) {
+      const hb = document.createElement("button");
+      hb.type = "button";
+      hb.className = "ns-conf-btn";
+      hb.style.marginLeft = "auto";
+      hb.textContent = "Hint";
+      const hintBox = document.createElement("p");
+      hintBox.className = "meta hide";
+      hintBox.style.marginTop = "8px";
+      hb.addEventListener("click", () => {
+        if (answered || stateObj.hintUsed) return;
+        stateObj.hintUsed = true;
+        hintBox.textContent = "Hint: " + item.hint;
+        hintBox.classList.remove("hide");
+        hb.disabled = true;
+        if (ns && item.conceptId) {
+          ns.observe({ conceptId: item.conceptId, activityId: item.id, type: "hint.requested", outcome: { itemId: item.id, hintUsed: true } });
+        }
+        feedback("tap", "tap");
+      });
+      confRow.appendChild(hb);
+      card.append(confRow, hintBox);
+      return;
+    }
+    card.appendChild(confRow);
+  }
+
+  function appendContestButton(fb, eventId) {
+    if (!ns || !eventId) return;
+    const cb = document.createElement("button");
+    cb.type = "button";
+    cb.className = "link-action";
+    cb.style.marginTop = "6px";
+    cb.style.fontSize = "0.75rem";
+    cb.textContent = "Add correction note";
+    cb.addEventListener("click", () => {
+      openDialog({
+        title: "Add review note",
+        message: "If this answer did not reflect your understanding (e.g., accidental tap), record a governance note without erasing history.",
+        confirmLabel: "Record Note",
+        onConfirm: () => {
+          ns.contestEvidence(eventId, "Learner flagged answer for review / accidental selection.");
+          showToast("Review note logged", "ok");
+        }
+      });
+    });
+    fb.appendChild(document.createElement("br"));
+    fb.appendChild(cb);
+  }
+
+  function renderAdaptiveItem(area, stepper) {
+    const { intervention, item } = activeAdaptiveSession;
+    stepper.innerHTML = `<div class="quiz-pip current"></div>`;
+    $("quizMetaTop").textContent = "Adaptive · " + formatStrategy(intervention.strategy);
+    area.innerHTML = "";
+    const card = document.createElement("div");
+    card.className = "surface";
+    card.innerHTML = `
+      <div class="ns-head" style="margin-bottom:8px">
+        <span class="eyebrow">NEUROSYNC · ${intervention.conceptTitle.toUpperCase()}</span>
+        <span class="badge badge-live">${formatStrategy(intervention.strategy)}</span>
+      </div>
+      <div class="ns-variant" style="margin-bottom:12px">${intervention.explanationText}</div>
+    `;
+    const h = document.createElement("h2");
+    h.className = "title-md";
+    h.textContent = item.prompt;
+    card.appendChild(h);
+
+    const stateObj = { confidence: null, hintUsed: false };
+    appendConfidenceAndHint(card, item, stateObj);
+
+    const fb = document.createElement("div");
+    fb.className = "quiz-feedback hide";
+    const doneRow = document.createElement("div");
+    doneRow.className = "btn-row hide";
+    doneRow.style.marginTop = "14px";
+    const nextDecBtn = document.createElement("button");
+    nextDecBtn.className = "btn btn-primary";
+    nextDecBtn.textContent = "Next Step";
+    nextDecBtn.addEventListener("click", () => {
+      const nextDec = ns.decide();
+      if (nextDec && nextDec.itemId) startAdaptiveAssessment(nextDec);
+      else { activeAdaptiveSession = null; navigate("lab"); }
+    });
+    const backLabBtn = document.createElement("button");
+    backLabBtn.className = "btn btn-secondary";
+    backLabBtn.textContent = "Return to Lab";
+    backLabBtn.addEventListener("click", () => { activeAdaptiveSession = null; navigate("lab"); });
+    doneRow.append(nextDecBtn, backLabBtn);
+
+    function showOutcome(res) {
+      answered = true;
+      const verifiedTxt = res.verification ? (res.verification.improved ? " · Verified improved" : " · Follow-up needed") : "";
+      fb.textContent = (res.correct ? "Verified — " : "Needs review — ") + res.explanation + verifiedTxt;
+      if (res.limitation) {
+        const lim = document.createElement("p");
+        lim.className = "meta";
+        lim.style.marginTop = "6px";
+        lim.textContent = "Note: " + res.limitation;
+        fb.appendChild(lim);
+      }
+      if (res.event) appendContestButton(fb, res.event.id);
+      fb.classList.remove("hide");
+      doneRow.classList.remove("hide");
+      if (res.correct) feedback("success", "success");
+      else feedback("error", "error");
+    }
+
+    if (item.format === "mcq" || item.format === "scenario" || item.format === "reasoning") {
+      item.options.forEach((opt, i) => {
+        const b = document.createElement("button");
+        b.className = "quiz-option";
+        b.innerHTML = `<span class="quiz-key">${String.fromCharCode(65 + i)}</span><span>${opt}</span>`;
+        b.addEventListener("click", () => {
+          if (answered) return;
+          const res = ns.evaluateAssessment(item.id, i, {
+            confidence: stateObj.confidence,
+            hintUsed: stateObj.hintUsed,
+            interventionId: intervention.id,
+            mode: "adaptive"
+          });
+          card.querySelectorAll(".quiz-option").forEach((x, j) => {
+            x.disabled = true;
+            const k = x.querySelector(".quiz-key");
+            if (j === item.answer) { x.classList.add("correct"); k.textContent = "✓"; }
+            else if (j === i && !res.correct) { x.classList.add("wrong"); k.textContent = "✕"; }
+          });
+          showOutcome(res);
+        });
+        card.appendChild(b);
+      });
+    } else if (item.format === "interactive-3d-id") {
+      const note = document.createElement("p");
+      note.className = "meta";
+      note.style.marginTop = "10px";
+      note.textContent = "Select the matching BodyParts3D anatomical mesh:";
+      card.appendChild(note);
+      const chips = document.createElement("div");
+      chips.className = "btn-row";
+      chips.style.marginTop = "8px";
+      const choices = ["right-atrium", "left-atrium", "right-ventricle", "left-ventricle", "pulmonary-trunk", "ascending-aorta", "aortic-arch", "superior-vena-cava", "left-coronary", "right-coronary"];
+      choices.forEach((mesh) => {
+        const b = document.createElement("button");
+        b.className = "btn btn-secondary btn-sm";
+        b.textContent = mesh.replace(/-/g, " ");
+        b.addEventListener("click", () => {
+          if (answered) return;
+          const res = ns.evaluateAssessment(item.id, mesh, {
+            confidence: stateObj.confidence,
+            hintUsed: stateObj.hintUsed,
+            interventionId: intervention.id,
+            mode: "interactive-3d-id"
+          });
+          chips.querySelectorAll("button").forEach((x) => { x.disabled = true; });
+          b.className = "btn btn-sm " + (res.correct ? "btn-primary" : "btn-danger");
+          showOutcome(res);
+        });
+        chips.appendChild(b);
+      });
+      card.appendChild(chips);
+    } else if (item.format === "written-reasoning") {
+      const ta = document.createElement("textarea");
+      ta.className = "ns-textarea";
+      ta.placeholder = "Type your brief explanation here…";
+      ta.setAttribute("aria-label", "Written reasoning response");
+      const sub = document.createElement("button");
+      sub.className = "btn btn-primary btn-block";
+      sub.style.marginTop = "10px";
+      sub.textContent = "Evaluate Explanation";
+      sub.addEventListener("click", () => {
+        if (answered) return;
+        const val = ta.value.trim();
+        if (val.length < 5) { showToast("Write a short explanation first"); return; }
+        ta.disabled = true;
+        sub.disabled = true;
+        const res = ns.evaluateAssessment(item.id, val, {
+          confidence: stateObj.confidence,
+          hintUsed: stateObj.hintUsed,
+          interventionId: intervention.id,
+          mode: "written-reasoning"
+        });
+        showOutcome(res);
+      });
+      card.append(ta, sub);
+    }
+
+    card.append(fb, doneRow);
+    area.appendChild(card);
   }
 
   function renderQuiz() {
     const area = $("quizArea");
     const stepper = $("quizStepper");
+    if (activeAdaptiveSession && ns) {
+      renderAdaptiveItem(area, stepper);
+      return;
+    }
+
     stepper.innerHTML = "";
     questions.forEach((_, i) => {
       const pip = document.createElement("div");
@@ -679,7 +1044,8 @@
       localStorage.setItem("vxQuizAttempts", String(attempts));
       $("quizMetaTop").textContent = "Complete";
 
-      const band = pct >= 84 ? "Excellent mastery" : pct >= 50 ? "Good foundation" : "Keep exploring";
+      const nextDec = ns ? ns.decide() : null;
+      const band = pct >= 84 ? "Strong diagnostic result" : pct >= 50 ? "Developing foundation" : "Needs targeted review";
       area.innerHTML = "";
       const card = document.createElement("div");
       card.className = "surface";
@@ -687,20 +1053,24 @@
       card.innerHTML = `
         <div class="eyebrow">RESULT · ${band.toUpperCase()}</div>
         <div style="font-size:2.8rem;font-weight:750;letter-spacing:-0.03em;margin:10px 0 4px;font-variant-numeric:tabular-nums">${pct}%</div>
-        <p class="body-copy">${quizScore} of ${questions.length} answers correct.</p>
+        <p class="body-copy">${quizScore} of ${questions.length} answers correct. Recorded as NeuroSync competency evidence.</p>
+        ${nextDec ? `<div class="ns-variant" style="text-align:left;margin-top:14px"><strong>Next recommended step:</strong> ${nextDec.reason}</div>` : ""}
       `;
       const row = document.createElement("div");
       row.className = "btn-row";
       row.style.marginTop = "20px";
+      if (nextDec && nextDec.itemId) {
+        const adaptBtn = document.createElement("button");
+        adaptBtn.className = "btn btn-primary";
+        adaptBtn.textContent = "Follow Adaptive Step";
+        adaptBtn.addEventListener("click", () => startAdaptiveAssessment(nextDec));
+        row.appendChild(adaptBtn);
+      }
       const retry = document.createElement("button");
-      retry.className = "btn btn-primary";
+      retry.className = "btn btn-secondary";
       retry.textContent = "Retake Check";
       retry.addEventListener("click", () => { resetQuizState(); feedback("tap", "tap"); renderQuiz(); });
-      const labBtn = document.createElement("button");
-      labBtn.className = "btn btn-secondary";
-      labBtn.textContent = "Back to Lab";
-      labBtn.addEventListener("click", () => navigate("lab"));
-      row.append(retry, labBtn);
+      row.appendChild(retry);
       card.appendChild(row);
       area.appendChild(card);
 
@@ -710,6 +1080,9 @@
     }
 
     const q = questions[quizIndex];
+    const mappedItemId = ns && ns.knowledge.defaultQuizIds ? ns.knowledge.defaultQuizIds[quizIndex] : null;
+    const mappedItem = ns && mappedItemId ? ns.knowledge.getItem(mappedItemId) : null;
+
     $("quizMetaTop").textContent = "Question " + (quizIndex + 1) + " / " + questions.length;
     area.innerHTML = "";
     const card = document.createElement("div");
@@ -718,6 +1091,9 @@
     h.className = "title-md";
     h.textContent = q[0];
     card.appendChild(h);
+
+    const stateObj = { confidence: null, hintUsed: false };
+    appendConfidenceAndHint(card, mappedItem, stateObj);
 
     const fb = document.createElement("div");
     fb.className = "quiz-feedback hide";
@@ -740,7 +1116,17 @@
       b.addEventListener("click", () => {
         if (answered) return;
         answered = true;
-        const ok = i === q[2];
+        let ok = i === q[2];
+        let eventId = null;
+        if (ns && mappedItemId) {
+          const res = ns.evaluateAssessment(mappedItemId, i, {
+            confidence: stateObj.confidence,
+            hintUsed: stateObj.hintUsed,
+            mode: "diagnostic-quiz"
+          });
+          ok = res.correct;
+          eventId = res.event ? res.event.id : null;
+        }
         quizResults[quizIndex] = ok;
         if (ok) { quizScore++; feedback("success", "success"); }
         else { feedback("error", "error"); }
@@ -752,6 +1138,7 @@
           else if (j === i && !ok) { x.classList.add("wrong"); k.textContent = "✕"; }
         });
         fb.textContent = (ok ? "Correct — " : "Not quite — ") + q[3];
+        if (eventId) appendContestButton(fb, eventId);
         fb.classList.remove("hide");
         next.classList.remove("hide");
       });
@@ -979,6 +1366,8 @@
   $("settingsUpdateBtn").addEventListener("click", () => { feedback("tap", "tap"); checkContentUpdates(); });
   $("settingsResetBtn").addEventListener("click", confirmResetProgress);
   $("progressResetBtn").addEventListener("click", confirmResetProgress);
+  if ($("settingsExportBtn")) $("settingsExportBtn").addEventListener("click", openExportSheet);
+  if ($("progressExportBtn")) $("progressExportBtn").addEventListener("click", openExportSheet);
 
   /* ---------------------- Global Navigation Bindings ---------------------- */
   document.querySelectorAll(".nav-tab").forEach((b) => b.addEventListener("click", () => navigate(b.dataset.nav)));
@@ -1162,12 +1551,72 @@
     });
   }
 
+  function renderNeuroSyncLabCard() {
+    const card = $("nsLabCard");
+    if (!card || !ns) { if (card) card.classList.add("hide"); return; }
+    card.classList.remove("hide");
+    const focusCid = primaryConceptForLesson(lessonIndex);
+    const dec = ns.decide({ focusConceptId: focusCid });
+    const stratEl = $("nsLabStrategy");
+    stratEl.textContent = formatStrategy(dec.strategy);
+    stratEl.className = "badge " + (dec.action === "address-misconception" ? "badge-warn" : dec.action === "spaced-revision" ? "badge-brass" : "badge-live");
+    $("nsLabTitle").textContent = dec.conceptTitle + " · " + dec.action.replace(/-/g, " ");
+    $("nsLabReason").textContent = dec.reason;
+
+    const variantEl = $("nsLabVariant");
+    const authored = ns.knowledge.getInstruction(dec.conceptId, dec.strategy);
+    if (authored && authored.text && dec.action !== "diagnostic-check") {
+      variantEl.textContent = authored.text;
+      variantEl.classList.remove("hide");
+    } else {
+      variantEl.classList.add("hide");
+    }
+
+    const actBtn = $("nsLabActionBtn");
+    actBtn.textContent = dec.action === "identify-3d" ? "Start 3D Identification" : dec.action === "spaced-revision" ? "Start Revision Check" : dec.action === "address-misconception" ? "Fix Misconception" : dec.action === "verify-reasoning" ? "Verify Reasoning" : "Start Adaptive Check";
+    actBtn.onclick = () => startAdaptiveAssessment(dec);
+
+    const demoBtn = $("nsLabDemoBtn");
+    const def = ns.knowledge.getConcept(dec.conceptId);
+    if (def && def.meshes && def.meshes.length > 0) {
+      demoBtn.classList.remove("hide");
+      demoBtn.onclick = () => {
+        if (labStudyOnly) setLabMode("3d", true);
+        const shouldCut = dec.conceptId === "heart.chambers" || dec.conceptId === "heart.valves" || dec.conceptId === "heart.cardiac-cycle";
+        const shouldFlow = dec.conceptId === "heart.pulmonary-circuit" || dec.conceptId === "heart.systemic-circuit" || dec.conceptId === "heart.double-circulation";
+        cutawayMode = shouldCut;
+        showFlow = shouldFlow;
+        if (flowGroup) flowGroup.visible = showFlow;
+        if (thoraxGroup) thoraxGroup.visible = false;
+        applyPartHighlights(def.meshes, cutawayMode);
+        updateVisibleLabels(def.meshes.slice(0, 5));
+        syncToolButtons();
+        showToast("Focused: " + def.title);
+        feedback("select", "select");
+      };
+    } else {
+      demoBtn.classList.add("hide");
+    }
+  }
+
   function renderLesson() {
     const l = lessons[lessonIndex];
     const prevCount = seen.size;
     seen.add(lessonIndex);
     writeJson("vxSeen", [...seen]);
     localStorage.setItem("vxLastLesson", String(lessonIndex));
+
+    if (ns) {
+      const cid = primaryConceptForLesson(lessonIndex);
+      if (cid) {
+        ns.observe({
+          conceptId: cid,
+          activityId: "lesson-" + lessonIndex,
+          type: "lesson.opened",
+          outcome: { lessonIndex }
+        });
+      }
+    }
 
     $("lessonCount").textContent = "LESSON " + (lessonIndex + 1) + " OF " + lessons.length;
     $("lessonTitle").textContent = l.title;
@@ -1183,6 +1632,7 @@
       feedback("lessonDone", "complete");
     }
     applyLessonState();
+    renderNeuroSyncLabCard();
   }
 
   function renderStructures() {
@@ -1213,6 +1663,15 @@
         if (thoraxGroup) thoraxGroup.visible = false;
         if (valveGroup) valveGroup.visible = false;
         syncToolButtons();
+        if (ns && i > 0) {
+          const cid = i === 6 ? "heart.coronary-supply" : i === 5 ? "heart.systemic-circuit" : "heart.chambers";
+          ns.observe({
+            conceptId: cid,
+            activityId: "structure-" + i,
+            type: "structure.inspected",
+            outcome: { selectedMesh: s.parts[0] }
+          });
+        }
         feedback("select", "select");
       });
       box.appendChild(b);
@@ -1248,6 +1707,15 @@
         applyPartHighlights(st.parts, cutawayMode);
         updateVisibleLabels(st.parts);
         syncToolButtons();
+        if (ns) {
+          const cid = i <= 3 ? "heart.pulmonary-circuit" : "heart.systemic-circuit";
+          ns.observe({
+            conceptId: cid,
+            activityId: "blood-route-" + i,
+            type: "blood-route.step-explored",
+            outcome: { selectedMesh: st.parts[0] }
+          });
+        }
         feedback("select", "select");
       });
       list.appendChild(b);
@@ -1746,12 +2214,28 @@
         cameraTargetCur.copy(cameraTargetGoal);
       }
       if (b && typeof b.startHeadTracking === "function") b.startHeadTracking();
+      if (ns) {
+        ns.observe({
+          conceptId: primaryConceptForLesson(lessonIndex) || "heart.overview",
+          activityId: "vr-lesson-" + lessonIndex,
+          type: "vr.session-entered",
+          context: { mode: "vr" }
+        });
+      }
       $("vrCaption").textContent = lessons[lessonIndex].title;
       $("vrCaption").classList.add("show");
       feedback("open", "confirm");
       if (prefs.vrAutoNarrate) speakVrText("Welcome to the human heart. Look around naturally. " + lessons[lessonIndex].voice);
     } else {
       if (b && typeof b.stopHeadTracking === "function") b.stopHeadTracking();
+      if (ns) {
+        ns.observe({
+          conceptId: primaryConceptForLesson(lessonIndex) || "heart.overview",
+          activityId: "vr-lesson-" + lessonIndex,
+          type: "vr.session-completed",
+          context: { mode: "vr" }
+        });
+      }
       stopVoice();
       baseHeadQuaternion = null;
       headDeltaQuaternion.identity();

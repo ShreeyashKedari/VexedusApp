@@ -474,6 +474,19 @@
         <button class="btn btn-ghost btn-sm" data-go="quiz"><svg class="ic ic-sm"><use href="#i-quiz"/></svg> Take Knowledge Check</button>
         <button class="btn btn-ghost btn-sm" id="labUpdateBtn"><svg class="ic ic-sm"><use href="#i-refresh"/></svg> <span id="labUpdateLabel">Check Updates</span></button>
       </div>
+      <div class="surface surface-compact ns-card" id="nsLabCard" aria-live="polite">
+        <div class="ns-head">
+          <span class="eyebrow">NEUROSYNC · ADAPTIVE GUIDE</span>
+          <span class="badge badge-planned" id="nsLabStrategy">Direct</span>
+        </div>
+        <strong id="nsLabTitle" style="display:block;font-size:0.9rem;margin-top:6px">Ready to check understanding</strong>
+        <p class="meta" id="nsLabReason" style="margin-top:4px"></p>
+        <p class="ns-variant hide" id="nsLabVariant"></p>
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn btn-primary btn-sm" id="nsLabActionBtn">Start Adaptive Check</button>
+          <button class="btn btn-secondary btn-sm hide" id="nsLabDemoBtn">Focus in 3D</button>
+        </div>
+      </div>
     </div>
 
     <div id="tab-structures" class="tab-panel">
@@ -520,9 +533,18 @@
     <section class="section">
       <div class="stats-grid">
         <div class="stat-tile"><strong id="statLessons">0/6</strong><span>Lessons seen</span></div>
+        <div class="stat-tile"><strong id="statMastered">0/8</strong><span>Mastered</span></div>
         <div class="stat-tile"><strong id="statBestQuiz">—</strong><span>Best quiz</span></div>
-        <div class="stat-tile"><strong id="statAttempts">0</strong><span>Quiz runs</span></div>
       </div>
+      <p class="meta" style="margin-top:8px">Opening a lesson records activity only. Mastery requires independent evidence across each concept's criteria.</p>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2 class="title-md">Competency Mastery</h2>
+        <span class="meta mono-num" id="nsIntegrityBadge">Integrity check</span>
+      </div>
+      <div class="list-group" id="nsCompetencyList"></div>
     </section>
 
     <section class="section">
@@ -534,7 +556,10 @@
     </section>
 
     <section class="section">
-      <button class="btn btn-ghost btn-block" id="progressResetBtn">Reset Learning Data</button>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="progressExportBtn">Inspect / Export Data</button>
+        <button class="btn btn-ghost" id="progressResetBtn">Reset Data</button>
+      </div>
     </section>
   </section>
 
@@ -669,6 +694,10 @@
         <div class="list-row-main"><strong>Check lesson updates</strong><small id="settingsUpdateNote">Local content active</small></div>
         <div class="list-row-end"><svg class="ic ic-sm"><use href="#i-refresh"/></svg></div>
       </button>
+      <button class="list-row" id="settingsExportBtn">
+        <div class="list-row-main"><strong>NeuroSync learner data</strong><small id="settingsNsNote">On-device only · Inspect or copy JSON</small></div>
+        <div class="list-row-end"><svg class="ic ic-sm"><use href="#i-next"/></svg></div>
+      </button>
       <button class="list-row" id="settingsResetBtn">
         <div class="list-row-main"><strong style="color:var(--arterial)">Reset learning progress</strong><small>Clears completed lessons and quiz history</small></div>
         <div class="list-row-end"><svg class="ic ic-sm"><use href="#i-next"/></svg></div>
@@ -778,6 +807,11 @@
 <script src="three.min.js"></script>
 <script src="GLTFLoader.js"></script>
 <script src="sound.js"></script>
+<script src="neurosync/persistence.js"></script>
+<script src="neurosync/governance.js"></script>
+<script src="neurosync/learner-model.js"></script>
+<script src="neurosync/knowledge-heart.js"></script>
+<script src="neurosync/engine.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

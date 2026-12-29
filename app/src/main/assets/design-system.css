@@ -1538,3 +1538,59 @@ body.focused-view .toast-stack { bottom: calc(20px + env(safe-area-inset-bottom)
 @media (min-width: 900px) {
   .catalog-grid { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* NeuroSync Minimal Integration Styles */
+.ns-card { margin-top: 10px; border-color: var(--accent-line); }
+.ns-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ns-variant {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  border-left: 2.5px solid var(--accent);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.ns-conf-row { display: flex; align-items: center; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+.ns-conf-row span { font-size: 0.74rem; color: var(--ink-3); margin-right: 4px; }
+.ns-conf-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.ns-conf-btn.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
+.ns-textarea {
+  width: 100%;
+  min-height: 82px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+  resize: vertical;
+}
+.ns-comp-meta { font-size: 0.73rem; color: var(--ink-3); margin-top: 3px; line-height: 1.4; }
+.ns-misc-note { font-size: 0.73rem; color: var(--arterial); margin-top: 3px; }
+.ns-export-pre {
+  max-height: 46vh;
+  overflow: auto;
+  padding: 10px;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--ink-2);
+}
+

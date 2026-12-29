@@ -13,13 +13,20 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Validate web assets and JavaScript syntax
+      - name: Validate web assets, JS syntax, and NeuroSync tests
         run: |
           python3 - <<'PY'
           import re
           from pathlib import Path
           assets = Path("app/src/main/assets")
-          for p in [assets / "index.html", assets / "design-system.css", assets / "sound.js", assets / "app.js"]:
+          files = [
+              assets / "index.html",
+              assets / "design-system.css",
+              assets / "sound.js",
+              assets / "app.js",
+              *sorted((assets / "neurosync").glob("*.js")),
+          ]
+          for p in files:
               text = p.read_text(encoding="utf-8")
               for ch, label in [("\u2028", "U+2028"), ("\u2029", "U+2029")]:
                   if ch in text:
@@ -33,7 +40,9 @@ jobs:
           print("Asset references and line separators OK")
           PY
           node --check app/src/main/assets/sound.js
+          for f in app/src/main/assets/neurosync/*.js; do node --check "$f"; done
           node --check app/src/main/assets/app.js
+          node --test tests/neurosync.test.js
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
