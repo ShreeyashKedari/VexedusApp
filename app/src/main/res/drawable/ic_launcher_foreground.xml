@@ -1,11 +1,30 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#050711" android:pathData="M0,0h108v108h-108z"/>
-    <path android:fillColor="#17112B" android:pathData="M0,0h108v108h-108z"/>
-    <path android:fillColor="#070811" android:pathData="M54,13a41,41 0,1 0,0 82a41,41 0,1 0,0 -82"/>
-    <path android:fillColor="#000000" android:pathData="M54,29a25,25 0,1 0,0 50a25,25 0,1 0,0 -50"/>
-    <path android:fillColor="#00000000" android:strokeColor="#9B73FF" android:strokeWidth="2.2" android:pathData="M9,54a45,17 0,1 0,90 0a45,17 0,1 0,-90 0"/>
-    <path android:fillColor="#00000000" android:strokeColor="#FF9A43" android:strokeWidth="2.8" android:pathData="M7,55c13,-12 28,-18 47,-18c20,0 36,7 47,18"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M30,70l12,0 12,23 12,-23 12,0 -24,33z"/>
-    <path android:fillColor="#B68AFF" android:pathData="M51,70h6l-3,8z"/>
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#0A0F14"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Subtle orbital geometry ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#223546"
+        android:strokeWidth="2"
+        android:pathData="M54,22a32,32 0,1 0,0 64a32,32 0,1 0,0 -64" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38CFC4"
+        android:strokeWidth="2.2"
+        android:strokeAlpha="0.65"
+        android:strokeLineCap="round"
+        android:pathData="M29,34 A32,32 0 0 1 79,34" />
+    <!-- Minimalist precision V emblem -->
+    <path
+        android:fillColor="#F1F5F9"
+        android:pathData="M34,37 L43.5,37 L54,62 L64.5,37 L74,37 L58.2,73 L49.8,73 Z" />
+    <!-- Precision focal dot -->
+    <path
+        android:fillColor="#38CFC4"
+        android:pathData="M54,42 a3.5,3.5 0,1 0,0 7 a3.5,3.5 0,1 0,0 -7" />
 </vector>

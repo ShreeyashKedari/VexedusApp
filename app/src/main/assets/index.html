@@ -1,1032 +1,783 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#0d1a26"><title>VEXEDUS</title>
-<style>
-:root{--bg:#0b1622;--panel:#122232;--panel2:#182c40;--line:#294158;--ink:#f2f7fb;--muted:#9fb2c4;--aqua:#6ce1d7;--gold:#f1c77c;--red:#eb6a75;--blue:#58a8ff}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,Arial,sans-serif;-webkit-font-smoothing:antialiased}
-button{font:inherit;cursor:pointer;color:inherit}
-.shell{max-width:880px;margin:auto;padding:16px 16px 96px}
-.top{display:flex;justify-content:space-between;align-items:center;padding:8px 0 20px}
-.brand{font-size:17px;font-weight:850;letter-spacing:3px}
-.brand small{display:block;font-size:9px;letter-spacing:1.8px;color:var(--muted);font-weight:500}
-.mark{display:inline-grid;place-items:center;background:var(--aqua);color:#06141d;width:34px;height:34px;border-radius:11px;margin-right:9px;font-weight:900}
-.eyebrow{font-size:10px;letter-spacing:2px;color:var(--aqua);font-weight:750}
-.hero{padding:24px 0 26px}
-.hero h1{font-size:clamp(34px,8vw,54px);letter-spacing:-2px;line-height:1.03;margin:12px 0}
-.hero h1 span{color:var(--aqua)}
-.hero p,.muted{color:var(--muted);line-height:1.6}
-.hero p{max-width:540px}
-.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-.primary,.secondary{border-radius:11px;padding:12px 16px;font-weight:750;font-size:12px;border:0}
-.primary{background:var(--aqua);color:#07151d}
-.secondary{background:var(--panel2);border:1px solid var(--line)}
-.quote{border-left:2px solid var(--gold);padding:9px 13px;margin:10px 0;color:#d5e0e9;font-size:13px}
-.quote em{display:block;color:var(--muted);font-size:10px;margin-top:5px;font-style:normal}
-.section{margin-top:24px}
-.section h2{font-size:21px;margin:6px 0 12px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:17px;margin:10px 0}
-.card h3{margin:8px 0 5px;font-size:19px}
-.card p{font-size:13px;color:var(--muted);line-height:1.55}
-.tag{display:inline-block;border:1px solid #6ce1d755;background:#6ce1d711;color:var(--aqua);padding:5px 8px;border-radius:6px;font-size:9px;letter-spacing:1px;font-weight:750}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.tile{min-height:105px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
-.tile strong{display:block;margin:8px 0 3px}
-.tile small{color:var(--muted);font-size:11px}
-.tile:disabled{opacity:.55;cursor:default}
-.page{display:none}
-.page.active{display:block}
-.nav{position:fixed;bottom:0;left:0;right:0;z-index:5;background:#081522f2;border-top:1px solid var(--line);display:flex;justify-content:center;padding:7px 5px calc(7px + env(safe-area-inset-bottom));backdrop-filter:blur(12px)}
-.navin{width:min(650px,100%);display:flex;justify-content:space-around}
-.nav button{background:none;border:0;color:var(--muted);font-size:10px;padding:5px 10px}
-.nav button span{display:block;font-size:19px;margin-bottom:2px}
-.nav button.active{color:var(--aqua)}
-.back{background:none;border:0;color:var(--aqua);padding:5px 0 12px;font-size:12px}
-.vr-entry{margin:12px 0 8px}
-.vr-entry button{width:100%;padding:14px;border:1px solid #6ce1d799;background:linear-gradient(110deg,#163e4d,#12293c);border-radius:12px;font-weight:750;letter-spacing:.4px;color:#dffaf7}
-.vr-entry .secondary{background:var(--panel2);border-color:var(--line);color:var(--ink);font-size:11px;padding:10px 14px;margin-bottom:8px}
-.vr-note{font-size:11px;color:#9fb2c4;line-height:1.45;margin:6px 0}
-.viewer{height:clamp(340px,56vh,520px);position:relative;overflow:hidden;border:1px solid #c9d7e333;border-radius:16px;background:linear-gradient(180deg,#dde6ee,#eef3f7 56%,#cad6e0);box-shadow:0 16px 40px #00000040}
-.viewer canvas{width:100%;height:100%;display:block;touch-action:none}
-.vlabel,.status,.phase-pill{position:absolute;background:#0d2133d9;border:1px solid #8cb2cf55;border-radius:8px;padding:6px 10px;font-size:9px;letter-spacing:.7px;color:#eef6fc;pointer-events:none;backdrop-filter:blur(8px)}
-.vlabel{top:10px;left:10px;font-weight:700}
-.status{bottom:10px;left:10px;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.phase-pill{bottom:10px;right:10px;display:flex;align-items:center;gap:6px;font-weight:650}
-.phase-dot{width:7px;height:7px;border-radius:50%;background:var(--aqua)}
-.tools{position:absolute;top:10px;right:10px;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:64%}
-.tools button{background:#0d2133dc;border:1px solid #8cb2cf66;border-radius:8px;padding:7px 9px;font-size:9px;letter-spacing:.5px;font-weight:700;color:#e8f2fa;backdrop-filter:blur(8px)}
-.tools button.active{background:#18525e;border-color:var(--aqua);color:#c8fff9}
-.legend{display:flex;gap:12px;flex-wrap:wrap;margin:8px 2px 0;font-size:10px;color:var(--muted);align-items:center}
-.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
-.attribution{font-size:10px;color:#8fa3b5;margin-top:6px;line-height:1.45}
-.vr-hud{position:absolute;inset:0;display:none;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,transparent 46%,#06111c88 100%)}
-.vr-hud.active{display:block}
-.vr-hud .vr-exit{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);pointer-events:auto;background:#0b1a28e8;border:1px solid #7de3da;border-radius:20px;padding:9px 18px;font-size:11px;font-weight:750;color:#f2fbfa;z-index:6}
-.vr-hud .vr-controls{position:absolute;bottom:max(82px,calc(env(safe-area-inset-bottom) + 70px));left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto;z-index:5}
-.vr-hud .vr-controls button{background:#0d1f2ee8;border:1px solid #8cb2cf88;border-radius:9px;padding:10px 13px;color:#edf5fb;font-size:11px;font-weight:650;min-width:92px}
-.vr-hud .vr-caption{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:auto;max-width:78%;text-align:center;background:linear-gradient(90deg,#081522cc,#142838dc,#081522cc);border:1px solid #7de3da44;border-radius:20px;padding:8px 16px;font-size:clamp(13px,2.1vw,18px);font-weight:650;letter-spacing:.02em;line-height:1.25;color:#fff;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .16s ease;backdrop-filter:blur(8px)}
-.vr-hud .vr-caption.show{opacity:1}
-.vr-hud .vr-phase{position:absolute;top:max(16px,env(safe-area-inset-top));left:14px;background:#0b1a28d8;border:1px solid #8cb2cf55;border-radius:14px;padding:5px 10px;font-size:9px;color:#dff2ff;letter-spacing:.6px}
-.viewer.vr{position:fixed;inset:0;width:100vw;height:100dvh;z-index:20;margin:0;border:0;border-radius:0}
-.viewer.vr .vlabel,.viewer.vr .tools,.viewer.vr .status,.viewer.vr .phase-pill{display:none}
-body.vr-active{overflow:hidden;background:#0b1622}
-body.vr-active .top,body.vr-active .nav,body.vr-active #lab>.back,body.vr-active #lab>.eyebrow,body.vr-active #lab>h1,body.vr-active #lab>p,body.vr-active #lab>.vr-entry,body.vr-active #lab>.legend,body.vr-active #lab>.attribution,body.vr-active #lab>.section{display:none!important}
-.field{display:flex;gap:7px;overflow:auto;padding:8px 0 4px}
-.field button{white-space:nowrap;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:11px;font-weight:600}
-.field button.active{border-color:var(--aqua);color:var(--aqua);background:#12333f}
-.lesson{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:16px;margin-top:10px}
-.lesson h2{font-size:21px;margin:7px 0}
-.lesson p{font-size:13px;line-height:1.65;color:#c7d5e1}
-.lesson .actions button{flex:1}
-.progress{height:5px;background:#263a4d;border-radius:5px;margin:12px 0;overflow:hidden}
-.progress i{display:block;height:100%;background:var(--aqua);width:0;transition:width .25s ease}
-.question{background:var(--panel);border:1px solid var(--line);padding:16px;border-radius:14px;margin:14px 0}
-.option{width:100%;display:block;text-align:left;margin-top:8px;padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;font-size:12px}
-.option.correct{border-color:#5cdaa2;background:#13362a}
-.option.wrong{border-color:var(--red);background:#3a1820}
-.hide{display:none!important}
-.notice{color:var(--gold);font-size:11px;line-height:1.5}
-@media(min-width:700px){.shell{padding:25px 25px 100px}.hero{padding:42px 0}.grid{grid-template-columns:repeat(3,1fr)}}
-</style></head><body><div class="shell">
-<header class="top"><div><span class="mark">V</span><span class="brand">VEXEDUS<small>VIRTUAL EXPERIENTIAL EDUCATION SYSTEM</small></span></div><span class="eyebrow">LEARN BY EXPLORING</span></header>
-<main id="home" class="page active">
-<section class="hero"><div class="eyebrow">YOUR LEARNING SPACE</div><h1>Understand more.<br><span>Experience everything.</span></h1><p>Explore ideas as interactive worlds. Start with the human heart: inspect real 3D anatomy, follow blood flow, watch the cardiac cycle and learn how every chamber works.</p><div class="actions"><button class="primary" data-go="curriculum">OPEN CURRICULUM →</button><button class="secondary" data-go="lab">ENTER HEART LAB</button></div></section>
-<div class="quote">“The important thing is to never stop questioning.”<em>— Albert Einstein</em></div>
-<div class="quote">“Nothing in life is to be feared; it is only to be understood.”<em>— Marie Curie</em></div>
-<section class="section"><div class="eyebrow">START LEARNING</div><h2>Available experience</h2><article class="card"><span class="tag">AVAILABLE NOW · BIOLOGY</span><h3>The Human Heart</h3><p>Inspect an 11-part anatomical heart model (BodyParts3D, CC BY 4.0), switch to cutaway view, follow oxygenated and deoxygenated blood flow, and explore in stereoscopic VR.</p><button class="primary" data-go="lab">START EXPERIENCE →</button></article></section>
-<section class="section"><div class="eyebrow">THE VEXEDUS SYSTEM</div><h2>Learning areas</h2><div class="grid"><button class="tile" data-go="curriculum"><strong>▦ Curriculum</strong><small>Subjects and chapters</small></button><button class="tile" data-go="library"><strong>◈ Experience library</strong><small>Interactive learning worlds</small></button><button class="tile" data-go="progress"><strong>◷ My progress</strong><small>Lessons and quiz results</small></button><button class="tile" data-go="quiz"><strong>✦ Knowledge check</strong><small>Test your understanding</small></button></div></section>
-</main>
-<section id="curriculum" class="page"><button class="back" data-go="home">← HOME</button><div class="eyebrow">CURRICULUM</div><h1>Choose a subject</h1><p class="muted">Your learning map. One complete experience is available now.</p><div class="card"><span class="tag">CLASS XII · MAHARASHTRA HSC</span><h3>Biology</h3><p>Human circulatory system · Heart anatomy · Cardiac cycle · Double circulation</p><button class="primary" data-go="lab">OPEN HUMAN HEART MODULE →</button></div><div class="grid"><button class="tile" disabled><strong>Physics</strong><small>Coming soon</small></button><button class="tile" disabled><strong>Chemistry</strong><small>Coming soon</small></button><button class="tile" disabled><strong>Mathematics</strong><small>Coming soon</small></button><button class="tile" disabled><strong>Geography</strong><small>Coming soon</small></button></div></section>
-<section id="library" class="page"><button class="back" data-go="home">← HOME</button><div class="eyebrow">EXPERIENCE LIBRARY</div><h1>Explore a world</h1><div class="card"><span class="tag">LIVE EXPERIENCE</span><h3>The Human Heart</h3><p>11-part 3D anatomy · Cutaway view · Guided lessons · Cardiac cycle · Voice tutor</p><button class="primary" data-go="lab">ENTER HEART LAB →</button></div><div class="grid"><button class="tile" disabled><strong>Inside the Brain</strong><small>Coming soon</small></button><button class="tile" disabled><strong>Solar System</strong><small>Coming soon</small></button><button class="tile" disabled><strong>Electricity Lab</strong><small>Coming soon</small></button><button class="tile" disabled><strong>Cell Explorer</strong><small>Coming soon</small></button></div></section>
-<section id="progress" class="page"><button class="back" data-go="home">← HOME</button><div class="eyebrow">YOUR LEARNING RECORD</div><h1>My progress</h1><div class="card"><h3 id="progressTitle">Start exploring</h3><p id="progressText">Your completed lessons and quiz score will appear here.</p><div class="progress"><i id="progressFill"></i></div><p id="progressNumbers">0 of 6 lessons · Quiz not attempted</p></div><button class="primary" data-go="lab">CONTINUE LEARNING →</button></section>
-<section id="lab" class="page"><button class="back" data-go="home">← VEXEDUS HOME</button><div class="eyebrow">BIOLOGY · HUMAN HEART</div><h1 style="font-size:29px;margin:7px 0">3D Anatomy Lab</h1><p class="muted">Drag to inspect. Pinch or scroll to zoom. Tap any structure below to highlight and focus.</p>
-<div class="vr-entry"><button id="checkUpdates" class="secondary">CHECK FOR CONTENT UPDATES</button><button id="enterVr">ENTER IMMERSIVE HEART VR ↗</button><p class="vr-note">Use a phone VR viewer with sound enabled. Look around freely — guided camera transitions move the viewpoint without fighting head tracking.</p></div>
-<div class="viewer" id="viewer">
-<div class="vr-hud" id="vrHud"><div class="vr-phase" id="vrPhase">JOINT DIASTOLE</div><button class="vr-exit" id="exitVr">EXIT VR</button><div class="vr-controls"><button id="vrPrevious">← PREV</button><button id="vrRecenter">RECENTER</button><button id="vrNext">NEXT →</button></div><div class="vr-caption" id="vrCaption">Welcome to the human heart. Look around and listen.</div></div>
-<div class="vlabel" id="viewerLabel">HUMAN HEART · ANATOMICAL MODEL</div>
-<div class="tools"><button id="cutawayBtn">CUTAWAY</button><button id="labelsBtn" class="active">LABELS</button><button id="flowBtn">FLOW</button><button id="beatBtn" class="active">BEAT</button><button id="auto">AUTO: OFF</button><button id="reset">RESET</button></div>
-<div class="status" id="modelStatus">Loading anatomical heart…</div>
-<div class="phase-pill"><span class="phase-dot" id="phaseDot"></span><span id="phaseLabel">Joint diastole</span></div>
+<html lang="en" data-theme="dark" data-text-scale="standard" data-motion="full" data-contrast="normal">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#0A0F14" id="metaThemeColor">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230A0F14'/%3E%3Cpath d='M9 9.5L16 23.5L23 9.5' stroke='%2338CFC4' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>VEXEDUS — Virtual Experiential Education System</title>
+  <meta name="description" content="Immersive 3D and VR scientific learning experiences powered by guided lessons, narration, and interactive anatomy.">
+  <link rel="stylesheet" href="design-system.css">
+</head>
+<body>
+
+<!-- Unified SVG Icon Sprite (24x24, 1.75px rounded stroke) -->
+<svg xmlns="http://www.w3.org/2000/svg" class="sr-only" aria-hidden="true">
+  <defs>
+    <symbol id="i-vmark" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9.5" stroke-opacity="0.35"/>
+      <path d="M7.5 8 L12 17 L16.5 8"/>
+      <circle cx="12" cy="9.5" r="1.1" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-home" viewBox="0 0 24 24">
+      <path d="M3 10.5 L12 3 L21 10.5 V20 a1 1 0 0 1 -1 1 H5 a1 1 0 0 1 -1 -1 Z"/>
+      <path d="M9.5 21 V14 H14.5 V21"/>
+    </symbol>
+    <symbol id="i-hub" viewBox="0 0 24 24">
+      <path d="M4 5.5 A2 2 0 0 1 6 3.5 H11 V20.5 H6 A2 2 0 0 1 4 18.5 Z"/>
+      <path d="M20 5.5 A2 2 0 0 0 18 3.5 H13 V20.5 H18 A2 2 0 0 0 20 18.5 Z"/>
+    </symbol>
+    <symbol id="i-library" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="7.5" height="7.5" rx="2"/>
+      <rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/>
+      <rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/>
+      <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>
+    </symbol>
+    <symbol id="i-progress" viewBox="0 0 24 24">
+      <path d="M4 19 V12"/>
+      <path d="M10 19 V7"/>
+      <path d="M16 19 V10"/>
+      <path d="M21 19 V4"/>
+    </symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24">
+      <path d="M12 20.5s-7.5-4.7-9.2-9C1.5 8.1 3.7 4.5 7.4 4.5c2 0 3.6 1 4.6 2.6 1-1.6 2.6-2.6 4.6-2.6 3.7 0 5.9 3.6 4.6 7-1.7 4.3-9.2 9-9.2 9z"/>
+    </symbol>
+    <symbol id="i-vr" viewBox="0 0 24 24">
+      <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h13A2.5 2.5 0 0 1 21 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-3.6l-1.9-2.8a1.2 1.2 0 0 0-2 0L9.1 18H5.5A2.5 2.5 0 0 1 3 15.5z"/>
+      <circle cx="8" cy="12" r="1.5"/>
+      <circle cx="16" cy="12" r="1.5"/>
+    </symbol>
+    <symbol id="i-back" viewBox="0 0 24 24">
+      <path d="M15 5l-7 7 7 7"/>
+    </symbol>
+    <symbol id="i-next" viewBox="0 0 24 24">
+      <path d="M9 5l7 7-7 7"/>
+    </symbol>
+    <symbol id="i-arrow-r" viewBox="0 0 24 24">
+      <path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24">
+      <path d="M7 5l12 7-12 7z"/>
+    </symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24">
+      <rect x="6" y="6" width="12" height="12" rx="2"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24">
+      <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5z"/>
+    </symbol>
+    <symbol id="i-cut" viewBox="0 0 24 24">
+      <path d="M12 3a9 9 0 0 0 0 18"/>
+      <path d="M12 3v18" stroke-dasharray="2.5 2.5"/>
+      <path d="M12 3a9 9 0 0 1 9 9"/>
+    </symbol>
+    <symbol id="i-label" viewBox="0 0 24 24">
+      <path d="M20.5 12.6L12.6 20.5a2 2 0 0 1-2.8 0l-6.3-6.3V4.5h9.7l7.3 7.3a2 2 0 0 1 0 .8z"/>
+      <circle cx="8" cy="8" r="1.2"/>
+    </symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24">
+      <path d="M4 15c3-5 6 5 9 0s5-5 7-2"/>
+      <path d="M17 9l3 4-4.5 1"/>
+    </symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24">
+      <path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>
+    </symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24">
+      <path d="M20 12a8 8 0 1 1-2.3-5.6L20 8.5"/>
+      <path d="M20 4v4.5h-4.5"/>
+    </symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24">
+      <path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.5"/>
+      <path d="M4 4v4.5h4.5"/>
+    </symbol>
+    <symbol id="i-recenter" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3"/>
+      <circle cx="12" cy="12" r="8"/>
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="M5 12.5l4.5 4.5L19 7.5"/>
+    </symbol>
+    <symbol id="i-x" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6L6 18"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M12 11v5M12 8h.01"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="7"/>
+      <path d="M20 20l-4.2-4.2"/>
+    </symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24">
+      <path d="M11 5L6 9H3v6h3l5 4z"/>
+      <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+      <path d="M18.5 5.5a9 9 0 0 1 0 13"/>
+    </symbol>
+    <symbol id="i-haptic" viewBox="0 0 24 24">
+      <rect x="8" y="4" width="8" height="16" rx="2"/>
+      <path d="M4.5 8.5v7M2 10.5v3M19.5 8.5v7M22 10.5v3"/>
+    </symbol>
+    <symbol id="i-quiz" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M9.5 9.2a2.6 2.6 0 1 1 3.7 2.4c-.7.4-1.2.9-1.2 1.8"/>
+      <circle cx="12" cy="16.8" r="0.8" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-orbit" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3"/>
+      <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-28 12 12)"/>
+    </symbol>
+    <symbol id="i-atom" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>
+      <ellipse cx="12" cy="12" rx="9" ry="3.8"/>
+      <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(60 12 12)"/>
+      <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(120 12 12)"/>
+    </symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24">
+      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>
+      <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
+    </symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24">
+      <path d="M13 2L4 14h7l-1 8 9-12h-7z"/>
+    </symbol>
+    <symbol id="i-brain" viewBox="0 0 24 24">
+      <path d="M9 5a3 3 0 0 0-3 3v.5A2.5 2.5 0 0 0 4.5 13v.5A3.5 3.5 0 0 0 8 17h1V5z"/>
+      <path d="M15 5a3 3 0 0 1 3 3v.5A2.5 2.5 0 0 1 19.5 13v.5A3.5 3.5 0 0 1 16 17h-1V5z"/>
+      <path d="M9 17v2M15 17v2"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M12 7v5l3.2 2"/>
+    </symbol>
+    <symbol id="i-contrast" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+      <path d="M21 12a9 9 0 1 1-3-6.7L21 8"/>
+      <path d="M21 3v5h-5"/>
+    </symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24">
+      <path d="M12 4l9 16H3z"/>
+      <path d="M12 10v4M12 17h.01"/>
+    </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24">
+      <rect x="5" y="11" width="14" height="9" rx="2"/>
+      <path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="app-shell">
+  <!-- Persistent Header (hidden in VR mode) -->
+  <header class="topbar" id="topbar">
+    <div class="brand-lockup">
+      <div class="brand-mark" aria-hidden="true">
+        <svg class="ic"><use href="#i-vmark"/></svg>
+      </div>
+      <div>
+        <span class="brand-name">VEXEDUS</span>
+        <span class="brand-sub">EXPERIENTIAL LEARNING</span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="quickThemeBtn" aria-label="Switch color theme" title="Toggle theme">
+        <svg class="ic ic-sm" id="quickThemeIcon"><use href="#i-sun"/></svg>
+      </button>
+      <button class="icon-btn" id="openSettingsBtn" data-go="settings" aria-label="Open settings" title="Settings">
+        <svg class="ic ic-sm"><use href="#i-settings"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============================ HOME ============================ -->
+  <main id="page-home" class="page active" aria-label="Home">
+    <div class="home-welcome">
+      <div>
+        <div class="eyebrow">YOUR WORKSPACE</div>
+        <h1 class="title-xl home-greeting" id="homeGreeting">Ready to explore.</h1>
+      </div>
+      <span class="badge badge-live">HSC · XII</span>
+    </div>
+
+    <!-- Hero Continue Learning Card -->
+    <section class="continue-hero" aria-label="Continue Learning">
+      <div class="continue-top">
+        <div class="continue-meta">
+          <div class="eyebrow" id="homeHeroMeta">BIOLOGY · LESSON 1 OF 6</div>
+          <h2 class="title-lg" id="homeHeroTitle">The Human Heart</h2>
+          <p class="body-copy" id="homeHeroDesc">Inspect 11 named anatomical structures, trace blood flow, and step into stereoscopic VR.</p>
+        </div>
+        <div class="ring-wrap" aria-label="Course completion percentage">
+          <svg viewBox="0 0 68 68">
+            <circle class="ring-track" cx="34" cy="34" r="28"/>
+            <circle class="ring-fill" id="homeProgressRing" cx="34" cy="34" r="28" stroke-dasharray="175.9" stroke-dashoffset="175.9"/>
+          </svg>
+          <div class="ring-label" id="homeProgressPct">0%</div>
+        </div>
+      </div>
+      <div class="continue-actions">
+        <div class="btn-row">
+          <button class="btn btn-primary" id="homeResumeBtn">
+            <svg class="ic ic-sm"><use href="#i-cube"/></svg>
+            <span id="homeResumeLabel">Start Lab</span>
+          </button>
+          <button class="btn btn-secondary" id="homeVrBtn">
+            <svg class="ic ic-sm"><use href="#i-vr"/></svg>
+            VR Mode
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Mode Shortcuts -->
+    <section class="section">
+      <div class="quick-row">
+        <button class="quick-item" id="homeStudyBtn">
+          <div class="quick-icon"><svg class="ic"><use href="#i-hub"/></svg></div>
+          <div>
+            <strong>Study Mode</strong>
+            <small>Guided notes &amp; voice</small>
+          </div>
+        </button>
+        <button class="quick-item" data-go="quiz">
+          <div class="quick-icon brass"><svg class="ic"><use href="#i-quiz"/></svg></div>
+          <div>
+            <strong>Knowledge Check</strong>
+            <small id="homeQuizMeta">6 questions ready</small>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- Lesson Journey Stepper -->
+    <section class="section">
+      <div class="section-head">
+        <h2 class="title-md">Active Lesson Path</h2>
+        <button class="link-action" data-go="detail">Syllabus <svg class="ic ic-sm"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="stepper" id="homeLessonStepper" role="list"></div>
+    </section>
+
+    <!-- Featured & Discover Shelf -->
+    <section class="section">
+      <div class="section-head">
+        <h2 class="title-md">Discover Experiences</h2>
+        <button class="link-action" data-go="library">View library <svg class="ic ic-sm"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="shelf" id="homeDiscoverShelf"></div>
+    </section>
+  </main>
+
+  <!-- ============================ LEARNING HUB ============================ -->
+  <section id="page-hub" class="page" aria-label="Learning Hub">
+    <div class="eyebrow">LEARNING HUB</div>
+    <h1 class="title-lg" style="margin-top:6px">Curriculum Map</h1>
+    <p class="body-copy" style="margin-top:6px">Structured subjects designed for interactive understanding. One flagship module is live now.</p>
+
+    <section class="section">
+      <div class="surface">
+        <div class="exp-card-top">
+          <span class="badge badge-live">Active · Class XII HSC</span>
+          <span class="meta mono-num" id="hubBioCount">0 / 6 lessons</span>
+        </div>
+        <h2 class="title-md" style="margin-top:12px">Biology — Human Circulatory System</h2>
+        <p class="body-copy" style="margin-top:6px">Explore cardiac anatomy, valves, pulmonary and systemic circuits, and the cardiac cycle using the 11-part BodyParts3D heart model.</p>
+        <div class="bar" style="margin:14px 0"><i id="hubBioBar" style="width:0%"></i></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" data-go="detail">Open Module Details</button>
+          <button class="btn btn-secondary" id="hubLaunchLabBtn">Enter 3D Lab</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2 class="title-md">Planned Disciplines</h2></div>
+      <div class="list-group" id="hubPlannedList"></div>
+    </section>
+  </section>
+
+  <!-- ============================ EXPERIENCE LIBRARY ============================ -->
+  <section id="page-library" class="page" aria-label="Experience Library">
+    <div class="eyebrow">LIBRARY</div>
+    <h1 class="title-lg" style="margin-top:6px">Interactive Worlds</h1>
+    <p class="body-copy" style="margin-top:6px">Filter available modules and upcoming scientific environments.</p>
+
+    <div class="section" style="margin-top:16px">
+      <label class="search-box">
+        <svg class="ic ic-sm"><use href="#i-search"/></svg>
+        <input type="search" id="librarySearch" placeholder="Search experiences, topics…" autocomplete="off" aria-label="Search experiences">
+      </label>
+      <div class="chip-row" id="libraryFilters" role="tablist" aria-label="Filter experiences"></div>
+      <div class="catalog-grid" id="libraryGrid"></div>
+      <p class="body-copy hide" id="libraryEmpty" style="text-align:center;padding:32px 12px">No experiences match that search. Try clearing the filter.</p>
+    </div>
+  </section>
+
+  <!-- ============================ EXPERIENCE DETAIL ============================ -->
+  <section id="page-detail" class="page" aria-label="Experience Details">
+    <div class="subhead">
+      <button class="back-btn" data-back><svg class="ic ic-sm"><use href="#i-back"/></svg> Back</button>
+      <span class="badge badge-live">Live Module</span>
+    </div>
+
+    <div class="eyebrow">BIOLOGY · ANATOMY</div>
+    <h1 class="title-xl" style="margin-top:6px">The Human Heart</h1>
+    <p class="body-copy" style="margin-top:10px">Step inside an interactive 3D representation of the human heart built from BodyParts3D geometry. Inspect chambers, toggle cutaway views, follow educational blood pathways, and listen with synchronized narration.</p>
+
+    <div class="spec-strip">
+      <div class="spec-cell"><span>Structures</span><strong>11 parts</strong></div>
+      <div class="spec-cell"><span>Lessons</span><strong id="detailLessonCount">6 stages</strong></div>
+      <div class="spec-cell"><span>Est. Time</span><strong>12 min</strong></div>
+    </div>
+
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn btn-primary" id="detailStartLab">
+        <svg class="ic ic-sm"><use href="#i-cube"/></svg> Launch 3D Lab
+      </button>
+      <button class="btn btn-secondary" id="detailStartStudy">
+        <svg class="ic ic-sm"><use href="#i-hub"/></svg> Study Mode
+      </button>
+    </div>
+    <button class="btn btn-ghost btn-block" id="detailStartVr" style="margin-top:8px">
+      <svg class="ic ic-sm"><use href="#i-vr"/></svg> Enter Stereoscopic VR Mode
+    </button>
+
+    <section class="section">
+      <div class="section-head">
+        <h2 class="title-md">Lesson Syllabus</h2>
+        <span class="meta mono-num" id="detailProgressMeta">0 of 6 completed</span>
+      </div>
+      <div class="list-group" id="detailSyllabusList"></div>
+    </section>
+
+    <p class="attribution-note">
+      <strong>Scientific scope:</strong> Anatomy geometry comes from BodyParts3D (© Database Center for Life Science, CC BY 4.0). Heartbeat phasing, valve gate indicators, and blood-flow particle paths are simplified educational models—not clinical simulations.
+    </p>
+  </section>
+
+  <!-- ============================ ANATOMY & STUDY LAB ============================ -->
+  <section id="page-lab" class="page" aria-label="Anatomy Lab">
+    <div class="lab-bar">
+      <button class="icon-btn" data-back aria-label="Back from lab"><svg class="ic"><use href="#i-back"/></svg></button>
+      <div class="lab-title-group">
+        <span id="labLessonMeta">LESSON 1 OF 6</span>
+        <strong id="labLessonHeader">Meet the human heart</strong>
+      </div>
+      <button class="icon-btn" id="labInfoBtn" aria-label="Model info and attribution" title="Model info"><svg class="ic ic-sm"><use href="#i-info"/></svg></button>
+      <button class="icon-btn" id="labSettingsBtn" data-go="settings" aria-label="Lab settings" title="Settings"><svg class="ic ic-sm"><use href="#i-settings"/></svg></button>
+    </div>
+
+    <div class="lab-mode-switch" role="tablist" aria-label="Learning mode">
+      <button id="mode3dBtn" class="active" role="tab" aria-selected="true">
+        <svg class="ic ic-sm"><use href="#i-cube"/></svg> 3D Lab
+      </button>
+      <button id="modeStudyBtn" role="tab" aria-selected="false">
+        <svg class="ic ic-sm"><use href="#i-hub"/></svg> Reading Study
+      </button>
+    </div>
+
+    <!-- 3D Viewport (Preserved Stereo VR & BodyParts3D Heart Engine) -->
+    <div class="viewer-frame" id="viewer">
+      <div class="viewer-top-strip">
+        <div class="viewer-pill">
+          <span class="phase-indicator" id="phaseDot"></span>
+          <span id="phaseLabel">Joint diastole</span>
+        </div>
+        <button class="viewer-vr-btn" id="enterVr">
+          <svg class="ic ic-sm"><use href="#i-vr"/></svg>
+          <span id="enterVrText">VR VIEW</span>
+        </button>
+      </div>
+
+      <!-- Loading / Error State Overlay -->
+      <div class="viewer-overlay" id="viewerOverlay">
+        <div class="loader-ring" id="viewerSpinner"></div>
+        <strong id="viewerOverlayTitle">Loading heart anatomy…</strong>
+        <small class="meta" id="viewerOverlaySub" style="color:#a9bccf;max-width:260px">Preparing 11-part BodyParts3D mesh locally.</small>
+        <button class="btn btn-secondary btn-sm hide" id="viewerRetryBtn">Retry Loading</button>
+      </div>
+
+      <!-- Stereoscopic VR HUD (Preserved) -->
+      <div class="vr-hud" id="vrHud">
+        <div class="vr-phase" id="vrPhase">JOINT DIASTOLE</div>
+        <button class="vr-exit" id="exitVr">
+          <svg class="ic ic-sm"><use href="#i-x"/></svg> EXIT VR
+        </button>
+        <div class="vr-controls">
+          <button id="vrPrevious"><svg class="ic ic-sm"><use href="#i-back"/></svg> PREV</button>
+          <button id="vrRecenter"><svg class="ic ic-sm"><use href="#i-recenter"/></svg> RECENTER</button>
+          <button id="vrNext">NEXT <svg class="ic ic-sm"><use href="#i-next"/></svg></button>
+        </div>
+        <div class="vr-caption" id="vrCaption" role="status" aria-live="polite">Welcome to the human heart.</div>
+      </div>
+    </div>
+
+    <!-- Unobtrusive Control Dock Below Viewport -->
+    <div class="lab-dock" role="toolbar" aria-label="3D view controls">
+      <button class="dock-btn" id="cutawayBtn"><svg class="ic ic-sm"><use href="#i-cut"/></svg> Cutaway</button>
+      <button class="dock-btn active" id="labelsBtn"><svg class="ic ic-sm"><use href="#i-label"/></svg> Labels</button>
+      <button class="dock-btn" id="flowBtn"><svg class="ic ic-sm"><use href="#i-flow"/></svg> Flow</button>
+      <button class="dock-btn active" id="beatBtn"><svg class="ic ic-sm"><use href="#i-pulse"/></svg> Beat</button>
+      <button class="dock-btn" id="autoBtn"><svg class="ic ic-sm"><use href="#i-rotate"/></svg> Auto</button>
+      <button class="dock-btn" id="backdropBtn"><svg class="ic ic-sm"><use href="#i-sun"/></svg> <span id="backdropBtnText">Light Lab</span></button>
+      <button class="dock-btn" id="resetBtn"><svg class="ic ic-sm"><use href="#i-reset"/></svg> Reset</button>
+    </div>
+
+    <div class="legend-bar">
+      <span><i class="dot" style="background:#3a8ef6"></i>O₂-poor flow</span>
+      <span><i class="dot" style="background:#e94b57"></i>O₂-rich flow</span>
+      <span><i class="dot" style="background:#e5b567"></i>Simplified valves</span>
+    </div>
+
+    <!-- Segmented Panels: Lesson | Structures | Blood Route -->
+    <div class="seg-tabs" role="tablist" aria-label="Lab guide sections">
+      <button class="active" data-labtab="lesson" role="tab" aria-selected="true">Lesson</button>
+      <button data-labtab="structures" role="tab" aria-selected="false">Structures</button>
+      <button data-labtab="route" role="tab" aria-selected="false">Blood Route</button>
+    </div>
+
+    <div id="tab-lesson" class="tab-panel active">
+      <div class="surface surface-compact">
+        <div class="eyebrow" id="lessonCount">LESSON 1 OF 6</div>
+        <h2 class="title-md" id="lessonTitle" style="margin-top:6px"></h2>
+        <p class="body-copy" id="lessonText" style="margin-top:8px"></p>
+        <div class="callout-key" id="lessonKey"></div>
+
+        <div class="narration-box">
+          <button class="btn btn-primary btn-sm" id="speakBtn">
+            <svg class="ic ic-sm"><use href="#i-play"/></svg>
+            <span id="speakLabel">Narrate</span>
+          </button>
+          <button class="icon-btn" id="stopBtn" aria-label="Stop narration" title="Stop narration">
+            <svg class="ic ic-sm"><use href="#i-stop"/></svg>
+          </button>
+          <div class="narration-info">
+            <strong id="narrationStatus">Audio guide ready</strong>
+            <small id="narrationMeta">Android Text-to-Speech</small>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-secondary" id="prevLessonBtn"><svg class="ic ic-sm"><use href="#i-back"/></svg> Previous</button>
+          <button class="btn btn-primary" id="nextLessonBtn">Next Lesson <svg class="ic ic-sm"><use href="#i-next"/></svg></button>
+        </div>
+      </div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn btn-ghost btn-sm" data-go="quiz"><svg class="ic ic-sm"><use href="#i-quiz"/></svg> Take Knowledge Check</button>
+        <button class="btn btn-ghost btn-sm" id="labUpdateBtn"><svg class="ic ic-sm"><use href="#i-refresh"/></svg> <span id="labUpdateLabel">Check Updates</span></button>
+      </div>
+    </div>
+
+    <div id="tab-structures" class="tab-panel">
+      <div class="chip-row" id="structureTabs"></div>
+      <div class="surface surface-compact">
+        <div class="eyebrow">ANATOMICAL INSPECTOR</div>
+        <h2 class="title-md" id="structureTitle" style="margin-top:6px">All structures</h2>
+        <p class="body-copy" id="structureText" style="margin-top:8px"></p>
+        <p class="meta" id="structurePartsMeta" style="margin-top:10px"></p>
+      </div>
+    </div>
+
+    <div id="tab-route" class="tab-panel">
+      <p class="meta" style="margin-bottom:10px">Tap any step to highlight that chamber or vessel in the 3D model.</p>
+      <div class="route-list" id="bloodRouteList"></div>
+    </div>
+
+    <p class="attribution-note" id="labAttribution">
+      Model: BodyParts3D (© DBCLS, CC BY 4.0) — 11 separately named meshes. Cardiac cycle, valve rings, and flow beads are simplified educational visualizations.
+    </p>
+  </section>
+
+  <!-- ============================ PROGRESS ============================ -->
+  <section id="page-progress" class="page" aria-label="Progress">
+    <div class="eyebrow">MASTERY RECORD</div>
+    <h1 class="title-lg" style="margin-top:6px">Your Progress</h1>
+
+    <section class="section">
+      <div class="surface" style="display:flex;align-items:center;gap:18px">
+        <div class="ring-wrap ring-lg">
+          <svg viewBox="0 0 68 68">
+            <circle class="ring-track" cx="34" cy="34" r="28"/>
+            <circle class="ring-fill" id="progressRing" cx="34" cy="34" r="28" stroke-dasharray="175.9" stroke-dashoffset="175.9"/>
+          </svg>
+          <div class="ring-label" id="progressPctLabel">0%</div>
+        </div>
+        <div style="flex:1;min-width:0">
+          <h2 class="title-md" id="progressTitle">Just getting started</h2>
+          <p class="body-copy" id="progressSubtitle" style="margin-top:4px">Complete lessons and the knowledge check to build mastery.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="stats-grid">
+        <div class="stat-tile"><strong id="statLessons">0/6</strong><span>Lessons seen</span></div>
+        <div class="stat-tile"><strong id="statBestQuiz">—</strong><span>Best quiz</span></div>
+        <div class="stat-tile"><strong id="statAttempts">0</strong><span>Quiz runs</span></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2 class="title-md">Human Heart Lessons</h2>
+        <button class="link-action" data-go="quiz">Take quiz <svg class="ic ic-sm"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="list-group" id="progressChecklist"></div>
+    </section>
+
+    <section class="section">
+      <button class="btn btn-ghost btn-block" id="progressResetBtn">Reset Learning Data</button>
+    </section>
+  </section>
+
+  <!-- ============================ KNOWLEDGE CHECK ============================ -->
+  <section id="page-quiz" class="page" aria-label="Knowledge Check">
+    <div class="subhead">
+      <button class="back-btn" data-back><svg class="ic ic-sm"><use href="#i-back"/></svg> Back</button>
+      <span class="meta mono-num" id="quizMetaTop">Question 1 / 6</span>
+    </div>
+    <div class="eyebrow">BIOLOGY · ASSESSMENT</div>
+    <h1 class="title-lg" style="margin-top:4px;margin-bottom:14px">Heart Knowledge Check</h1>
+    <div class="quiz-stepper" id="quizStepper" aria-hidden="true"></div>
+    <div id="quizArea"></div>
+  </section>
+
+  <!-- ============================ SETTINGS ============================ -->
+  <section id="page-settings" class="page" aria-label="Settings">
+    <div class="subhead">
+      <button class="back-btn" data-back><svg class="ic ic-sm"><use href="#i-back"/></svg> Back</button>
+      <span class="meta" id="settingsSavedTag">Saved locally</span>
+    </div>
+    <div class="eyebrow">PREFERENCES</div>
+    <h1 class="title-lg" style="margin-top:4px">Settings</h1>
+
+    <h2 class="settings-group-title">Appearance &amp; Readability</h2>
+    <div class="list-group">
+      <div class="setting-row">
+        <div class="setting-info"><strong>Color theme</strong><small>Synced with Android system bars</small></div>
+        <div class="seg-mini" id="setThemeCtrl">
+          <button data-val="dark">Obsidian</button>
+          <button data-val="light">Atlas</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info"><strong>Text size</strong><small>Comfortable reading scale across views</small></div>
+        <div class="seg-mini" id="setScaleCtrl">
+          <button data-val="standard">Std</button>
+          <button data-val="large">Lg</button>
+          <button data-val="xl">XL</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info"><strong>High-contrast borders</strong><small>Stronger surface dividers &amp; text ink</small></div>
+        <button class="switch" role="switch" id="swContrast" aria-checked="false" aria-label="High-contrast borders"></button>
+      </div>
+    </div>
+
+    <h2 class="settings-group-title">Sound &amp; Narration</h2>
+    <div class="list-group">
+      <div class="setting-row">
+        <div class="setting-info"><strong>Interface sound effects</strong><small id="sfxStatusNote">Subtle harmonic cues; ducks during voice</small></div>
+        <button class="switch" role="switch" id="swSfx" aria-checked="true" aria-label="Interface sound effects"></button>
+      </div>
+      <div class="setting-row setting-row-stack">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="setting-info"><strong>Sound-effect volume</strong></div>
+          <button class="btn btn-ghost btn-sm" id="testSfxBtn">Test chime</button>
+        </div>
+        <div class="range-wrap">
+          <input type="range" id="rngSfxVol" min="0" max="100" step="5" value="55" aria-label="Sound effect volume">
+          <span class="range-val" id="valSfxVol">55%</span>
+        </div>
+      </div>
+      <div class="setting-row setting-row-stack">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="setting-info"><strong>Narration speed</strong><small>Applied to Android Text-to-Speech</small></div>
+          <button class="btn btn-ghost btn-sm" id="testVoiceBtn">Test voice</button>
+        </div>
+        <div class="range-wrap">
+          <input type="range" id="rngVoiceRate" min="70" max="130" step="5" value="95" aria-label="Narration speed">
+          <span class="range-val" id="valVoiceRate">0.95×</span>
+        </div>
+      </div>
+      <div class="setting-row setting-row-stack">
+        <div class="setting-info"><strong>Narration volume</strong></div>
+        <div class="range-wrap">
+          <input type="range" id="rngVoiceVol" min="10" max="100" step="5" value="100" aria-label="Narration volume">
+          <span class="range-val" id="valVoiceVol">100%</span>
+        </div>
+      </div>
+    </div>
+
+    <h2 class="settings-group-title">Touch &amp; Haptics</h2>
+    <div class="list-group">
+      <div class="setting-row">
+        <div class="setting-info"><strong>Haptic feedback</strong><small id="hapticDeviceNote">Tactile confirmation on key actions</small></div>
+        <button class="switch" role="switch" id="swHaptics" aria-checked="true" aria-label="Haptic feedback"></button>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info"><strong>Test tactile response</strong><small>Triggers a subtle native pulse</small></div>
+        <button class="btn btn-ghost btn-sm" id="testHapticBtn">Pulse</button>
+      </div>
+    </div>
+
+    <h2 class="settings-group-title">Motion, Lab &amp; VR</h2>
+    <div class="list-group">
+      <div class="setting-row">
+        <div class="setting-info"><strong>Reduced motion</strong><small id="motionDeviceNote">Simplifies transitions across the app</small></div>
+        <button class="switch" role="switch" id="swMotion" aria-checked="false" aria-label="Reduced motion"></button>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info"><strong>Lab studio backdrop</strong><small>3D scene environment lighting</small></div>
+        <div class="seg-mini" id="setBackdropCtrl">
+          <button data-val="light">Clinical</button>
+          <button data-val="slate">Slate</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info"><strong>VR caption size</strong><small>Word-synced subtitle scale in headset</small></div>
+        <div class="seg-mini" id="setVrCapCtrl">
+          <button data-val="standard">Std</button>
+          <button data-val="large">Large</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info"><strong>Auto-narrate in VR</strong><small>Start voice guide on entering VR</small></div>
+        <button class="switch" role="switch" id="swVrNarrate" aria-checked="true" aria-label="Auto-narrate in VR"></button>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info"><strong>Auto-start cardiac beat</strong><small>Animate contraction when Lab opens</small></div>
+        <button class="switch" role="switch" id="swDefaultBeat" aria-checked="true" aria-label="Auto-start cardiac beat"></button>
+      </div>
+    </div>
+
+    <h2 class="settings-group-title">Guide, Updates &amp; Data</h2>
+    <div class="list-group">
+      <button class="list-row" id="replayOnboardingBtn">
+        <div class="list-row-main"><strong>Replay welcome guide</strong><small>View the 3-step introduction again</small></div>
+        <div class="list-row-end"><svg class="ic ic-sm"><use href="#i-next"/></svg></div>
+      </button>
+      <button class="list-row" id="settingsUpdateBtn">
+        <div class="list-row-main"><strong>Check lesson updates</strong><small id="settingsUpdateNote">Local content active</small></div>
+        <div class="list-row-end"><svg class="ic ic-sm"><use href="#i-refresh"/></svg></div>
+      </button>
+      <button class="list-row" id="settingsResetBtn">
+        <div class="list-row-main"><strong style="color:var(--arterial)">Reset learning progress</strong><small>Clears completed lessons and quiz history</small></div>
+        <div class="list-row-end"><svg class="ic ic-sm"><use href="#i-next"/></svg></div>
+      </button>
+    </div>
+
+    <h2 class="settings-group-title">About &amp; Device Status</h2>
+    <div class="surface surface-compact">
+      <strong id="aboutVersion">VEXEDUS v1.3</strong>
+      <p class="meta" id="aboutCapabilities" style="margin-top:6px">Checking device capabilities…</p>
+      <hr class="hairline">
+      <p class="meta">Anatomy asset: BodyParts3D, © The Database Center for Life Science (CC BY 4.0). 3D runtime: Three.js (MIT License). Offline-first — no account or cloud sync required.</p>
+    </div>
+  </section>
 </div>
-<div class="legend"><span><i style="background:#3a8ef6"></i>Oxygen-poor blood (educational flow)</span><span><i style="background:#e94b57"></i>Oxygen-rich blood (educational flow)</span><span><i style="background:#f1c77c"></i>Simplified valve position</span></div>
-<div class="attribution">Anatomy mesh: BodyParts3D, © The Database Center for Life Science (CC BY 4.0) — 11 separately named structures. Heartbeat phasing, valve rings and blood-flow particles are simplified educational representations (not clinical hemodynamics).</div>
-<div class="section"><div class="eyebrow">ANATOMY EXPLORER</div><h2>Inspect structures</h2><div class="field" id="structureTabs"></div><div class="lesson"><h2 id="structureTitle">Overview</h2><p id="structureText"></p></div></div>
-<div class="section"><div class="eyebrow" id="lessonCount">LESSON 1 OF 6</div><div class="lesson"><h2 id="lessonTitle"></h2><p id="lessonText"></p><p class="notice" id="lessonKey"></p><div class="actions"><button class="primary" id="speak">▶ PLAY NARRATION</button><button class="secondary" id="stop">STOP</button></div><div class="actions"><button class="secondary" id="previous">← PREVIOUS</button><button class="primary" id="next">NEXT LESSON →</button></div></div></div>
-<div class="section"><button class="secondary" data-go="quiz">TAKE THE HEART KNOWLEDGE CHECK →</button></div></section>
-<section id="quiz" class="page"><button class="back" data-go="home">← HOME</button><div class="eyebrow">BIOLOGY · ASSESSMENT</div><h1>Heart knowledge check</h1><div id="quizArea"></div></section>
-</div><nav class="nav"><div class="navin"><button class="active" data-go="home"><span>⌂</span>HOME</button><button data-go="curriculum"><span>▦</span>CURRICULUM</button><button data-go="library"><span>◈</span>LIBRARY</button><button data-go="progress"><span>◷</span>PROGRESS</button></div></nav>
-<script src="three.min.js"></script><script src="GLTFLoader.js"></script><script>
-(function(){
-"use strict";
-const $=id=>document.getElementById(id);
 
-let lessons=[
-{title:"Meet the human heart",text:"The heart is a muscular organ in the chest, between the lungs and slightly left of the midline. It continuously pumps blood, delivering oxygen and nutrients to tissues and carrying waste products away.",key:"OBJECTIVE · Locate the heart and explain its role as a pump.",voice:"Before we look inside, picture what the heart does every second. It is a muscular pump, roughly the size of your fist, sitting between your lungs. Its job is not to make blood. Its job is to keep blood moving. That movement delivers oxygen and nutrients to your cells and carries carbon dioxide and other wastes away. Think of it as two pumps working side by side: one sends blood to the lungs, and the other sends blood around the body."},
-{title:"The four chambers",text:"The heart has four chambers. The right atrium and left atrium receive blood. The right ventricle pumps blood to the lungs, while the left ventricle pumps oxygenated blood to the body. A muscular septum separates the two sides.",key:"REMEMBER · Atria receive. Ventricles pump.",voice:"Now imagine the heart divided into four rooms. The two upper rooms are called atria. They receive blood returning to the heart. The two lower rooms are ventricles, and they do the powerful pumping. The right side handles blood returning from the body and sends it to the lungs. The left side receives blood from the lungs and sends it out to the body. A muscular wall called the septum separates the two sides, helping keep the blood streams apart. Here is the simple rule: atria receive, ventricles pump."},
-{title:"Valves keep blood moving forward",text:"The tricuspid valve lies between the right atrium and right ventricle. The mitral, or bicuspid, valve lies between the left atrium and left ventricle. Pulmonary and aortic semilunar valves guard the exits of the ventricles.",key:"KEY IDEA · Valves prevent the backward flow of blood.",voice:"A pump would be inefficient if blood could simply flow backwards. That is why the heart has valves. Think of each valve as a one-way door. The tricuspid valve sits between the right atrium and right ventricle. On the left, the mitral valve sits between the left atrium and left ventricle. At the exits, the pulmonary valve guards the route to the lungs, and the aortic valve guards the route to the body. Pressure differences open and close these valves. They do not need a separate muscle to pull them shut."},
-{title:"Follow the blood",text:"Blood from the body enters the right atrium through the venae cavae. It moves to the right ventricle and travels through the pulmonary artery to the lungs. Oxygenated blood returns through pulmonary veins to the left atrium, then the left ventricle.",key:"ROUTE · Body → right heart → lungs → left heart → body.",voice:"Let's follow one drop of blood. After delivering oxygen to your body, it returns with less oxygen through two large veins: the superior and inferior vena cava. It enters the right atrium, passes through the tricuspid valve, and reaches the right ventricle. The right ventricle pumps it through the pulmonary valve and pulmonary artery to the lungs. In the lungs, the blood releases carbon dioxide and picks up oxygen. It returns through the pulmonary veins to the left atrium, passes through the mitral valve, and enters the left ventricle. Finally, the left ventricle pumps it through the aortic valve into the aorta, which distributes it around the body. Notice the important exception: pulmonary arteries carry oxygen-poor blood, while pulmonary veins carry oxygen-rich blood."},
-{title:"Double circulation",text:"Pulmonary circulation carries blood between the heart and lungs. Systemic circulation carries blood between the heart and the rest of the body. Blood passes through the heart twice during one complete circuit.",key:"HSC CONCEPT · Pulmonary + systemic circulation = double circulation.",voice:"You have just followed two connected circuits. The first is pulmonary circulation: right side of the heart to the lungs, then back to the left side. The second is systemic circulation: left side of the heart to the body, then back to the right side. Because blood passes through the heart once on its way to the lungs and again on its way to the body, we call this double circulation. Keeping these circuits separate helps the body deliver oxygen efficiently."},
-{title:"The cardiac cycle",text:"One heartbeat is a cardiac cycle. It includes atrial systole, ventricular systole and joint diastole. Systole is contraction; diastole is relaxation. Coordinated chamber action and valve movement keep blood flowing in one direction.",key:"RECALL · Systole means contraction. Diastole means relaxation.",voice:"Now let's zoom out and watch how one heartbeat works. The cardiac cycle is one complete sequence of contraction and relaxation. First, the atria contract and push blood into the ventricles. Next, the ventricles contract and push blood out: the right ventricle towards the lungs, and the left ventricle towards the body. Then all four chambers relax and begin filling again. Systole means contraction. Diastole means relaxation. The valves respond to pressure changes, so blood moves forward rather than backwards. Every beat repeats this coordinated cycle."}
-];
+<!-- Persistent Bottom Navigation -->
+<nav class="bottom-nav" aria-label="Primary navigation">
+  <div class="bottom-nav-in">
+    <button class="nav-tab active" data-nav="home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></button>
+    <button class="nav-tab" data-nav="hub"><svg class="ic"><use href="#i-hub"/></svg><span>Hub</span></button>
+    <button class="nav-tab" data-nav="library"><svg class="ic"><use href="#i-library"/></svg><span>Library</span></button>
+    <button class="nav-tab" data-nav="progress"><svg class="ic"><use href="#i-progress"/></svg><span>Progress</span></button>
+  </div>
+</nav>
 
-// Real BodyParts3D mesh names mapped to learner-friendly anatomy tabs
-const structures=[
-{name:"All structures",desc:"Full 11-part anatomical view of the heart, great vessels and coronary arteries in standard anatomical orientation (the heart's right side appears on the viewer's left).",parts:["right-atrium","left-atrium","right-ventricle","left-ventricle","ventricular-wall","ascending-aorta","aortic-arch","pulmonary-trunk","superior-vena-cava","left-coronary","right-coronary"],cut:false,rot:[0,0],dist:4.5},
-{name:"Right atrium",desc:"Receives oxygen-poor blood returning from the body via the superior and inferior venae cavae and passes it through the tricuspid valve into the right ventricle.",parts:["right-atrium","superior-vena-cava"],cut:false,rot:[0.58,-0.05],dist:3.3},
-{name:"Right ventricle",desc:"Anterior pumping chamber that sends oxygen-poor blood upward through the pulmonary valve into the pulmonary trunk toward the lungs.",parts:["right-ventricle","pulmonary-trunk"],cut:true,rot:[0.12,0.06],dist:3.25},
-{name:"Left atrium",desc:"Posterior upper chamber that receives oxygen-rich blood returning from the lungs through the pulmonary veins and directs it through the mitral valve.",parts:["left-atrium"],cut:true,rot:[2.6,-0.12],dist:3.45},
-{name:"Left ventricle",desc:"Thick-walled systemic pumping chamber that drives oxygen-rich blood through the aortic valve into the ascending aorta and out to the entire body.",parts:["left-ventricle","ventricular-wall","ascending-aorta"],cut:true,rot:[-0.62,0.08],dist:3.35},
-{name:"Great vessels",desc:"The superior vena cava returns venous blood; the pulmonary trunk carries deoxygenated blood to the lungs; the ascending aorta and aortic arch distribute oxygenated blood to the body.",parts:["ascending-aorta","aortic-arch","pulmonary-trunk","superior-vena-cava"],cut:false,rot:[0.22,0.22],dist:3.9},
-{name:"Coronary arteries",desc:"Left and right coronary arteries branch from the base of the aorta to supply oxygen-rich blood directly to the heart muscle (myocardium).",parts:["left-coronary","right-coronary"],cut:false,rot:[-0.25,0.12],dist:3.45}
-];
+<!-- Reusable Onboarding Overlay -->
+<div class="onboarding" id="onboarding" role="dialog" aria-modal="true" aria-label="Welcome to VEXEDUS">
+  <div class="onb-top">
+    <div class="brand-lockup">
+      <div class="brand-mark"><svg class="ic ic-sm"><use href="#i-vmark"/></svg></div>
+      <span class="brand-name">VEXEDUS</span>
+    </div>
+    <button class="link-action" id="onbSkipBtn" style="color:var(--ink-2)">Skip</button>
+  </div>
 
-const questions=[
-["Which chambers receive blood entering the heart?",["Ventricles","Atria","Aorta","Septum"],1,"The right and left atria receive blood entering the heart."],
-["Which valve is between the right atrium and right ventricle?",["Mitral","Aortic","Tricuspid","Pulmonary"],2,"The tricuspid valve is the right atrioventricular valve."],
-["Which vessel carries blood from the right ventricle to the lungs?",["Pulmonary artery","Pulmonary vein","Aorta","Vena cava"],0,"The pulmonary artery carries blood from the right ventricle to the lungs."],
-["What is double circulation?",["Two hearts pump together","Blood passes through the heart twice in one circuit","Blood goes around the body twice","Blood flows backwards"],1,"Blood passes through the heart twice: once in the pulmonary circuit and once in the systemic circuit."],
-["What does systole mean?",["Relaxation","Filling","Contraction","Filtration"],2,"Systole is the contraction phase of a chamber."],
-["Which chamber pumps oxygenated blood into the aorta?",["Right atrium","Right ventricle","Left atrium","Left ventricle"],3,"The left ventricle pumps oxygenated blood into the aorta."]
-];
+  <div class="onb-stage">
+    <div class="onb-slide active" data-slide="0">
+      <div class="onb-emblem"><svg class="ic ic-xl"><use href="#i-vmark"/></svg></div>
+      <div class="eyebrow">WELCOME</div>
+      <h2 class="title-xl">Don't just read science. Step inside it.</h2>
+      <p class="body-copy">VEXEDUS transforms complex concepts into guided 3D worlds with narration, real anatomical geometry, and interactive checkpoints—all running locally on your device.</p>
+    </div>
+    <div class="onb-slide" data-slide="1">
+      <div class="onb-emblem"><svg class="ic ic-xl"><use href="#i-vr"/></svg></div>
+      <div class="eyebrow">EXPLORE &amp; VR</div>
+      <h2 class="title-xl">Built for touch and stereoscopic VR.</h2>
+      <p class="body-copy">Drag to inspect, pinch to zoom, reveal chambers with Cutaway, and switch into VR Mode for head-tracked side-by-side viewing with live word-synced subtitles.</p>
+    </div>
+    <div class="onb-slide" data-slide="2">
+      <div class="onb-emblem"><svg class="ic ic-xl"><use href="#i-sound"/></svg></div>
+      <div class="eyebrow">SENSORY PREFERENCES</div>
+      <h2 class="title-xl">Tune how VEXEDUS feels.</h2>
+      <p class="body-copy">Subtle UI acoustics and native tactile feedback confirm your actions without interrupting lesson narration. Change these anytime in Settings.</p>
+      <div class="list-group onb-prefs">
+        <div class="setting-row">
+          <div class="setting-info"><strong>Sound effects</strong><small>Calm harmonic interface cues</small></div>
+          <button class="switch" role="switch" id="onbSwSfx" aria-checked="true" aria-label="Sound effects"></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><strong>Haptic feedback</strong><small>Subtle vibration confirmations</small></div>
+          <button class="switch" role="switch" id="onbSwHaptics" aria-checked="true" aria-label="Haptic feedback"></button>
+        </div>
+      </div>
+    </div>
+  </div>
 
-// Lesson choreography: each lesson has a deliberate camera composition, model rotation, cutaway state, highlighted parts, and progressive labels
-const lessonConfigs=[
-{pos:[0.0,0.08,4.95],target:[0.0,-0.02,0.0],rotY:0.0,rotX:0.0,cutaway:false,thorax:true,flow:false,valves:false,highlight:[],labels:["superior-vena-cava","aortic-arch","right-atrium","left-ventricle"]},
-{pos:[0.0,0.02,3.55],target:[0.0,-0.16,0.05],rotY:0.12,rotX:0.04,cutaway:true,thorax:false,flow:false,valves:false,highlight:["right-atrium","left-atrium","right-ventricle","left-ventricle"],labels:["right-atrium","left-atrium","right-ventricle","left-ventricle","ventricular-wall"]},
-{pos:[0.05,-0.02,3.15],target:[0.0,-0.05,0.18],rotY:0.08,rotX:0.08,cutaway:true,thorax:false,flow:true,valves:true,highlight:["right-ventricle","left-ventricle"],labels:["tricuspid-valve","mitral-valve","pulmonary-valve","aortic-valve"]},
-{pos:[0.18,0.12,3.65],target:[-0.04,0.02,0.05],rotY:0.24,rotX:0.02,cutaway:true,thorax:false,flow:true,valves:true,highlight:["superior-vena-cava","right-atrium","right-ventricle","pulmonary-trunk","left-atrium","left-ventricle","ascending-aorta","aortic-arch"],labels:["superior-vena-cava","pulmonary-trunk","aortic-arch","right-atrium","left-ventricle"]},
-{pos:[0.0,0.22,4.15],target:[0.0,0.05,0.0],rotY:0.0,rotX:0.06,cutaway:true,thorax:false,flow:true,valves:false,highlight:["pulmonary-trunk","aortic-arch","ascending-aorta","superior-vena-cava"],labels:["pulmonary-trunk","aortic-arch","superior-vena-cava","right-ventricle","left-ventricle"]},
-{pos:[0.0,0.06,3.7],target:[0.0,-0.08,0.05],rotY:-0.18,rotX:0.05,cutaway:true,thorax:false,flow:true,valves:true,highlight:["right-atrium","left-atrium","right-ventricle","left-ventricle"],labels:["right-atrium","right-ventricle","left-ventricle","aortic-arch"]}
-];
+  <div class="onb-footer">
+    <div class="onb-dots" id="onbDots">
+      <span class="onb-dot active"></span>
+      <span class="onb-dot"></span>
+      <span class="onb-dot"></span>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary hide" id="onbBackBtn">Back</button>
+      <button class="btn btn-primary" id="onbNextBtn">Continue <svg class="ic ic-sm"><use href="#i-arrow-r"/></svg></button>
+    </div>
+  </div>
+</div>
 
-try{const cachedLessons=JSON.parse(localStorage.getItem("vxRemoteLessons")||"null");if(Array.isArray(cachedLessons)&&cachedLessons.length===6)lessons=cachedLessons}catch(e){}
-let lessonIndex=0,seen=new Set(JSON.parse(localStorage.getItem("vxSeen")||"[]")),quizIndex=0,quizScore=0,answered=false;
+<!-- Reusable Bottom Sheet -->
+<div class="backdrop" id="sheetBackdrop" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-handle"></div>
+    <div class="eyebrow" id="sheetEyebrow">INFO</div>
+    <h3 class="title-md" id="sheetTitle" style="margin-top:4px"></h3>
+    <div id="sheetBody" class="body-copy" style="margin-top:10px"></div>
+    <div class="btn-row" id="sheetActions" style="margin-top:18px"></div>
+  </div>
+</div>
 
-// Runtime 3D state
-let scene,camera,cameraRig,renderer,stereo=null,clock=null;
-let heartRoot=null,heartParts={},partBounds={},thoraxGroup=null,floorRing=null;
-let labelsGroup=null,labelEntries={},flowGroup=null,flowParticles=[],valveGroup=null,valveIndicators={};
-let modelLoaded=false,autoRotate=false,cutawayMode=false,showLabels=true,showFlow=false,beatEnabled=true;
-let vrMode=false,captionTimer=0,captionText="",captionFallback=false,lastPhaseName="";
-let targetRotY=0,targetRotX=0,curRotY=0,curRotX=0,userInteracting=false,activeStructureIdx=-1;
-let cameraGoal=new THREE.Vector3(0,0.08,4.95),cameraTargetGoal=new THREE.Vector3(0,0,0),cameraTargetCur=new THREE.Vector3(0,0,0);
+<!-- Reusable Confirm Dialog -->
+<div class="backdrop center" id="dialogBackdrop" aria-hidden="true">
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle">
+    <h3 class="title-md" id="dialogTitle"></h3>
+    <p class="body-copy" id="dialogMessage"></p>
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="dialogCancel">Cancel</button>
+      <button class="btn btn-primary" id="dialogConfirm">Confirm</button>
+    </div>
+  </div>
+</div>
 
-// Zero-allocation scratch objects for animation & head tracking
-let baseHeadQuaternion=null;
-const headDeltaQuaternion=new THREE.Quaternion();
-const tmpSensorQ=new THREE.Quaternion();
-const tmpBaseInvQ=new THREE.Quaternion();
-const tmpDeltaQ=new THREE.Quaternion();
-const tmpTargetQ=new THREE.Quaternion();
-const tmpLookMat=new THREE.Matrix4();
-const tmpWorldUp=new THREE.Vector3(0,1,0);
-const tmpPt=new THREE.Vector3();
+<!-- Toast Notification Stack -->
+<div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-// Content updates
-async function checkContentUpdates(){
-  const b=$("checkUpdates");if(b)b.textContent="CHECKING…";
-  try{
-    const root="https://raw.githubusercontent.com/ShreeyashKedari/VexedusBlackHole/main/updates/";
-    const mr=await fetch(root+"manifest.json?"+Date.now(),{cache:"no-store"});
-    if(!mr.ok)throw new Error("Update manifest unavailable");
-    const m=await mr.json();
-    const current=localStorage.getItem("vxContentVersion")||"0";
-    if(String(m.version)===current){if(b)b.textContent="CONTENT UP TO DATE";return}
-    const lr=await fetch(root+m.lessons,{cache:"no-store"});
-    if(!lr.ok)throw new Error("Lesson update unavailable");
-    const data=await lr.json();
-    if(!Array.isArray(data)||data.length!==6||data.some(x=>!x.title||!x.text||!x.voice))throw new Error("Invalid lesson package");
-    localStorage.setItem("vxRemoteLessons",JSON.stringify(data));
-    localStorage.setItem("vxContentVersion",String(m.version));
-    lessons=data;lessonIndex=0;renderLesson();
-    if(b)b.textContent="CONTENT UPDATED ✓";
-  }catch(e){
-    console.warn("Content update check:",e);
-    if(b)b.textContent="UPDATE CHECK FAILED · RETRY";
-  }
-}
-$("checkUpdates").addEventListener("click",checkContentUpdates);
-
-function go(id){
-  stopVoice();
-  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
-  const page=$(id);if(!page)return;
-  page.classList.add("active");
-  document.querySelectorAll("[data-go]").forEach(b=>b.classList.toggle("active",b.dataset.go===id));
-  if(id==="lab"){setupLab();renderLesson();renderStructures();checkContentUpdates()}
-  if(id==="progress")renderProgress();
-  if(id==="quiz"&&quizIndex===0&&quizScore===0)renderQuiz();
-}
-document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
-
-function syncToolButtons(){
-  $("cutawayBtn").classList.toggle("active",cutawayMode);
-  $("labelsBtn").classList.toggle("active",showLabels);
-  $("flowBtn").classList.toggle("active",showFlow);
-  $("beatBtn").classList.toggle("active",beatEnabled);
-  $("auto").textContent="AUTO: "+(autoRotate?"ON":"OFF");
-  $("auto").classList.toggle("active",autoRotate);
-}
-
-function applyLessonState(){
-  const cfg=lessonConfigs[lessonIndex]||lessonConfigs[0];
-  cameraGoal.set(cfg.pos[0],cfg.pos[1],cfg.pos[2]);
-  cameraTargetGoal.set(cfg.target[0],cfg.target[1],cfg.target[2]);
-  if(!vrMode){targetRotY=cfg.rotY;targetRotX=cfg.rotX}
-  cutawayMode=cfg.cutaway;
-  showFlow=cfg.flow;
-  activeStructureIdx=-1;
-  if(thoraxGroup)thoraxGroup.visible=cfg.thorax;
-  if(flowGroup)flowGroup.visible=showFlow;
-  if(valveGroup)valveGroup.visible=cfg.valves||(cutawayMode&&lessonIndex===2);
-  applyPartHighlights(cfg.highlight,cutawayMode);
-  updateVisibleLabels(cfg.labels);
-  syncToolButtons();
-  const lLabel=$("viewerLabel");
-  if(lLabel)lLabel.textContent="LESSON "+(lessonIndex+1)+" · "+lessons[lessonIndex].title.toUpperCase();
-}
-
-function applyPartHighlights(selectedNames,cutaway){
-  if(!modelLoaded)return;
-  const hasSelection=Array.isArray(selectedNames)&&selectedNames.length>0;
-  Object.keys(heartParts).forEach(name=>{
-    const mesh=heartParts[name];
-    const mat=mesh.material;
-    if(!mat)return;
-    const isWall=name==="ventricular-wall";
-    const isSelected=hasSelection&&selectedNames.includes(name);
-    if(isWall&&cutaway){
-      mat.transparent=true;
-      mat.depthWrite=false;
-      mat.opacity=isSelected?0.36:0.20;
-    }else if(hasSelection&&!isSelected){
-      mat.transparent=true;
-      mat.depthWrite=true;
-      mat.opacity=isWall?0.42:0.55;
-    }else{
-      mat.transparent=false;
-      mat.depthWrite=true;
-      mat.opacity=1.0;
-    }
-    if(mat.emissive){
-      if(isSelected&&hasSelection){
-        mat.emissive.setHex(name==="pulmonary-trunk"||name==="superior-vena-cava"?0x1c4b6e:0x522119);
-        mat.emissiveIntensity=0.45;
-      }else{
-        mat.emissive.setHex(0x000000);
-        mat.emissiveIntensity=0.0;
-      }
-    }
-    mat.needsUpdate=true;
-  });
-}
-
-function updateVisibleLabels(visibleIds){
-  const list=Array.isArray(visibleIds)?visibleIds:[];
-  Object.keys(labelEntries).forEach(id=>{
-    const entry=labelEntries[id];
-    entry.group.visible=showLabels&&list.includes(id);
-  });
-}
-
-function renderLesson(){
-  const l=lessons[lessonIndex];
-  $("lessonCount").textContent="LESSON "+(lessonIndex+1)+" OF "+lessons.length;
-  $("lessonTitle").textContent=l.title;
-  $("lessonText").textContent=l.text;
-  $("lessonKey").textContent=l.key;
-  seen.add(lessonIndex);
-  localStorage.setItem("vxSeen",JSON.stringify([...seen]));
-  renderProgress();
-  applyLessonState();
-}
-
-function renderStructures(){
-  const box=$("structureTabs");
-  box.innerHTML="";
-  structures.forEach((s,i)=>{
-    const b=document.createElement("button");
-    b.textContent=s.name;
-    b.className=(activeStructureIdx===i||(activeStructureIdx===-1&&i===0))?"active":"";
-    b.addEventListener("click",()=>{
-      box.querySelectorAll("button").forEach(x=>x.classList.remove("active"));
-      b.classList.add("active");
-      $("structureTitle").textContent=s.name;
-      $("structureText").textContent=s.desc;
-      activeStructureIdx=i;
-      autoRotate=false;
-      cutawayMode=s.cut;
-      targetRotY=s.rot[0];
-      targetRotX=s.rot[1];
-      cameraGoal.set(0,0.04,s.dist);
-      cameraTargetGoal.set(0,-0.04,0);
-      applyPartHighlights(i===0?[]:s.parts,cutawayMode);
-      updateVisibleLabels(i===0?lessonConfigs[lessonIndex].labels:s.parts);
-      if(thoraxGroup)thoraxGroup.visible=false;
-      if(valveGroup)valveGroup.visible=false;
-      syncToolButtons();
-    });
-    box.appendChild(b);
-  });
-  $("structureTitle").textContent=structures[0].name;
-  $("structureText").textContent=structures[0].desc;
-}
-
-function renderProgress(){
-  const pct=Math.round(seen.size/lessons.length*100);
-  const score=localStorage.getItem("vxScore");
-  $("progressTitle").textContent=pct===100?"All six lessons explored":"Your learning journey";
-  $("progressText").textContent=pct===100?"You have completed the guided heart lessons.":"Complete the six heart lessons and take the knowledge check.";
-  $("progressFill").style.width=pct+"%";
-  $("progressNumbers").textContent=seen.size+" of 6 lessons · "+(score===null?"Quiz not attempted":"Last quiz: "+score+"%");
-}
-
-function speak(){
-  const text=lessons[lessonIndex].voice;
-  if(window.Vexedus&&typeof window.Vexedus.speak==="function"){
-    window.Vexedus.speak(text);$("speak").textContent="▶ NARRATING";
-  }else if("speechSynthesis"in window){
-    speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(text);
-    u.rate=.94;
-    u.onend=()=>{$("speak").textContent="▶ PLAY NARRATION"};
-    speechSynthesis.speak(u);
-    $("speak").textContent="▶ NARRATING";
-  }else $("speak").textContent="VOICE UNAVAILABLE";
-}
-function stopVoice(){
-  if(captionTimer){clearInterval(captionTimer);captionTimer=0}
-  if($("vrCaption"))$("vrCaption").classList.remove("show");
-  if(window.Vexedus&&window.Vexedus.stop)window.Vexedus.stop();
-  if(window.speechSynthesis)speechSynthesis.cancel();
-  if($("speak"))$("speak").textContent="▶ PLAY NARRATION";
-}
-$("speak").addEventListener("click",speak);
-$("stop").addEventListener("click",stopVoice);
-$("next").addEventListener("click",()=>{lessonIndex=Math.min(lessons.length-1,lessonIndex+1);renderLesson();stopVoice();if(vrMode)speakVrText(lessons[lessonIndex].voice)});
-$("previous").addEventListener("click",()=>{lessonIndex=Math.max(0,lessonIndex-1);renderLesson();stopVoice();if(vrMode)speakVrText(lessons[lessonIndex].voice)});
-
-// Tool buttons
-$("cutawayBtn").addEventListener("click",()=>{
-  cutawayMode=!cutawayMode;
-  const cfg=lessonConfigs[lessonIndex]||lessonConfigs[0];
-  const sel=activeStructureIdx>0?structures[activeStructureIdx].parts:cfg.highlight;
-  applyPartHighlights(sel,cutawayMode);
-  if(valveGroup)valveGroup.visible=cfg.valves||(cutawayMode&&lessonIndex===2);
-  syncToolButtons();
-});
-$("labelsBtn").addEventListener("click",()=>{
-  showLabels=!showLabels;
-  const cfg=lessonConfigs[lessonIndex]||lessonConfigs[0];
-  const list=activeStructureIdx>0?structures[activeStructureIdx].parts:cfg.labels;
-  updateVisibleLabels(list);
-  syncToolButtons();
-});
-$("flowBtn").addEventListener("click",()=>{
-  showFlow=!showFlow;
-  if(flowGroup)flowGroup.visible=showFlow;
-  syncToolButtons();
-});
-$("beatBtn").addEventListener("click",()=>{
-  beatEnabled=!beatEnabled;
-  if(!beatEnabled)resetChamberScales();
-  syncToolButtons();
-});
-$("auto").addEventListener("click",()=>{autoRotate=!autoRotate;syncToolButtons()});
-$("reset").addEventListener("click",()=>{applyLessonState()});
-
-function createStudioDome(){
-  const cv=document.createElement("canvas");
-  cv.width=256;cv.height=256;
-  const ctx=cv.getContext("2d");
-  const grad=ctx.createLinearGradient(0,0,0,256);
-  grad.addColorStop(0,"#c7d6e3");
-  grad.addColorStop(0.45,"#edf2f6");
-  grad.addColorStop(0.70,"#e4ebf0");
-  grad.addColorStop(1,"#b6c7d6");
-  ctx.fillStyle=grad;
-  ctx.fillRect(0,0,256,256);
-  const tex=new THREE.CanvasTexture(cv);
-  const dome=new THREE.Mesh(
-    new THREE.SphereGeometry(28,24,16),
-    new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,depthWrite:false})
-  );
-  scene.add(dome);
-}
-
-function createFloorRing(){
-  const g=new THREE.Group();
-  const ringMat=new THREE.MeshBasicMaterial({color:0x6d8aa3,transparent:true,opacity:0.20,side:THREE.DoubleSide,depthWrite:false});
-  const r1=new THREE.Mesh(new THREE.RingGeometry(1.18,1.21,64),ringMat);
-  r1.rotation.x=-Math.PI/2;
-  const r2=new THREE.Mesh(new THREE.RingGeometry(1.62,1.64,64),ringMat);
-  r2.rotation.x=-Math.PI/2;
-  const shadowCv=document.createElement("canvas");
-  shadowCv.width=128;shadowCv.height=128;
-  const sx=shadowCv.getContext("2d");
-  const sg=sx.createRadialGradient(64,64,6,64,64,62);
-  sg.addColorStop(0,"rgba(44,68,90,0.22)");
-  sg.addColorStop(0.55,"rgba(44,68,90,0.08)");
-  sg.addColorStop(1,"rgba(44,68,90,0)");
-  sx.fillStyle=sg;sx.fillRect(0,0,128,128);
-  const shadowDisk=new THREE.Mesh(
-    new THREE.PlaneGeometry(2.8,2.8),
-    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCv),transparent:true,depthWrite:false})
-  );
-  shadowDisk.rotation.x=-Math.PI/2;
-  shadowDisk.position.y=-0.01;
-  g.add(shadowDisk,r1,r2);
-  g.position.y=-1.45;
-  scene.add(g);
-  return g;
-}
-
-function createThoraxReference(){
-  const g=new THREE.Group();
-  const boneMat=new THREE.MeshStandardMaterial({color:0x8fa3b4,transparent:true,opacity:0.26,roughness:0.75,metalness:0.05});
-  const addRib=(pts,r)=>{
-    const curve=new THREE.CatmullRomCurve3(pts.map(v=>new THREE.Vector3(v[0],v[1],v[2])));
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve,28,r,8,false),boneMat));
-  };
-  for(let i=0;i<7;i++){
-    const y=0.98-i*0.30;
-    const width=1.18+Math.sin(i*0.42)*0.22;
-    for(const s of [-1,1]){
-      addRib([
-        [s*0.09,y,0.82],
-        [s*width*0.52,y+0.08,0.74],
-        [s*width,y-0.02,0.18],
-        [s*width*0.92,y-0.14,-0.58],
-        [s*0.18,y-0.18,-0.92]
-      ],0.030);
-    }
-  }
-  const sternum=new THREE.Mesh(new THREE.CylinderGeometry(0.085,0.068,1.95,12),boneMat);
-  sternum.position.set(0.04,0.08,0.85);
-  g.add(sternum);
-  // Subtle lungs silhouette behind heart (purely orientational context)
-  const lungMat=new THREE.MeshStandardMaterial({color:0xd8a8ab,transparent:true,opacity:0.13,roughness:0.9,depthWrite:false});
-  const lGeo=new THREE.SphereGeometry(0.95,18,14);
-  const leftLung=new THREE.Mesh(lGeo,lungMat);
-  leftLung.scale.set(0.68,1.18,0.68);
-  leftLung.position.set(1.06,0.02,-0.25);
-  const rightLung=new THREE.Mesh(lGeo,lungMat);
-  rightLung.scale.set(0.76,1.22,0.72);
-  rightLung.position.set(-1.08,0.05,-0.25);
-  g.add(leftLung,rightLung);
-  g.position.set(0,0,0);
-  scene.add(g);
-  return g;
-}
-
-function makePillLabel(title,sub,lx,ly,lz,ax,ay,az,accent){
-  const grp=new THREE.Group();
-  const cv=document.createElement("canvas");
-  cv.width=512;cv.height=116;
-  const ctx=cv.getContext("2d");
-  // Rounded pill
-  const r=22,x=6,y=6,w=500,h=104;
-  ctx.beginPath();
-  ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
-  ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
-  ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
-  ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
-  ctx.fillStyle="rgba(11,26,40,0.92)";
-  ctx.fill();
-  ctx.lineWidth=4;
-  ctx.strokeStyle=accent||"#6ce1d7";
-  ctx.stroke();
-  ctx.textAlign="center";
-  ctx.textBaseline="middle";
-  ctx.font="700 33px system-ui,-apple-system,sans-serif";
-  ctx.fillStyle="#ffffff";
-  ctx.fillText(title,256,sub?43:58);
-  if(sub){
-    ctx.font="500 22px system-ui,-apple-system,sans-serif";
-    ctx.fillStyle="#b8d0e3";
-    ctx.fillText(sub,256,79);
-  }
-  const tex=new THREE.CanvasTexture(cv);
-  tex.minFilter=THREE.LinearFilter;
-  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
-  sprite.position.set(lx,ly,lz);
-  sprite.scale.set(0.92,0.21,1);
-  sprite.renderOrder=10;
-  grp.add(sprite);
-
-  // Leader line from label inner edge to exact anatomical anchor point
-  const edgeX=lx<ax?lx+0.42:lx-0.42;
-  const pts=[new THREE.Vector3(edgeX,ly,lz),new THREE.Vector3(ax,ay,az)];
-  const line=new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints(pts),
-    new THREE.LineBasicMaterial({color:accent||0x6ce1d7,transparent:true,opacity:0.9,depthTest:false})
-  );
-  line.renderOrder=9;
-  grp.add(line);
-
-  const dot=new THREE.Mesh(
-    new THREE.SphereGeometry(0.028,12,10),
-    new THREE.MeshBasicMaterial({color:accent||0x6ce1d7,depthTest:false})
-  );
-  dot.position.set(ax,ay,az);
-  dot.renderOrder=10;
-  grp.add(dot);
-  return grp;
-}
-
-function getAnchor(name,offset){
-  const b=partBounds[name];
-  if(!b)return new THREE.Vector3(offset[0],offset[1],offset[2]);
-  return new THREE.Vector3(
-    b.center.x+(offset?offset[0]:0),
-    b.center.y+(offset?offset[1]:0),
-    b.center.z+(offset?offset[2]:0)
-  );
-}
-
-function buildLabelsAndIndicators(){
-  labelsGroup=new THREE.Group();
-  heartRoot.add(labelsGroup);
-
-  // Valve junction positions computed directly from BodyParts3D mesh centers
-  const tricuspidPos=getAnchor("right-atrium",[0.14,-0.16,0.12]).lerp(getAnchor("right-ventricle",[0,0.18,0]),0.5);
-  const mitralPos=getAnchor("left-atrium",[0.12,-0.12,0.1]).lerp(getAnchor("left-ventricle",[0,0.18,0]),0.5);
-  const pulmonaryPos=getAnchor("right-ventricle",[0.06,0.34,-0.02]).lerp(getAnchor("pulmonary-trunk",[0,-0.12,0]),0.5);
-  const aorticPos=getAnchor("left-ventricle",[-0.12,0.28,0.02]).lerp(getAnchor("ascending-aorta",[0,-0.16,0]),0.5);
-
-  // Educational valve indicators (open/close synced to cardiac cycle)
-  valveGroup=new THREE.Group();
-  heartRoot.add(valveGroup);
-  const makeValve=(name,pos,rot)=>{
-    const vg=new THREE.Group();
-    vg.position.copy(pos);
-    vg.rotation.set(rot[0],rot[1],rot[2]);
-    const ring=new THREE.Mesh(
-      new THREE.TorusGeometry(0.115,0.016,10,24),
-      new THREE.MeshStandardMaterial({color:0xf1c77c,emissive:0x664912,emissiveIntensity:0.35,roughness:0.4})
-    );
-    const leafMat=new THREE.MeshStandardMaterial({color:0xffe4aa,transparent:true,opacity:0.86,side:THREE.DoubleSide,roughness:0.45});
-    const leafGeo=new THREE.PlaneGeometry(0.105,0.09);
-    const l1=new THREE.Mesh(leafGeo,leafMat);l1.position.set(-0.052,0,0);
-    const l2=new THREE.Mesh(leafGeo,leafMat);l2.position.set(0.052,0,0);
-    vg.add(ring,l1,l2);
-    valveGroup.add(vg);
-    valveIndicators[name]={group:vg,l1,l2,pos:pos.clone()};
-  };
-  makeValve("tricuspid",tricuspidPos,[Math.PI/2,0,0]);
-  makeValve("mitral",mitralPos,[Math.PI/2,0,0]);
-  makeValve("pulmonary",pulmonaryPos,[Math.PI/2,0.25,0]);
-  makeValve("aortic",aorticPos,[Math.PI/2,-0.25,0]);
-  valveGroup.visible=false;
-
-  // Accurate mesh-anchored callout labels positioned cleanly around the perimeter
-  const specs=[
-    {id:"superior-vena-cava",t:"SUPERIOR VENA CAVA",s:"Venous return",lp:[-1.38,0.88,0.22],a:getAnchor("superior-vena-cava",[-0.08,0.08,0.12]),c:"#58a8ff"},
-    {id:"aortic-arch",t:"AORTIC ARCH",s:"Systemic artery",lp:[1.28,0.92,0.18],a:getAnchor("aortic-arch",[0.06,0.12,0.14]),c:"#eb6a75"},
-    {id:"pulmonary-trunk",t:"PULMONARY TRUNK",s:"To lungs (O₂-poor)",lp:[1.38,0.44,0.34],a:getAnchor("pulmonary-trunk",[0.04,0.08,0.22]),c:"#58a8ff"},
-    {id:"right-atrium",t:"RIGHT ATRIUM",s:"Receives venous blood",lp:[-1.42,0.06,0.38],a:getAnchor("right-atrium",[-0.12,0.18,0.26]),c:"#6ce1d7"},
-    {id:"left-atrium",t:"LEFT ATRIUM",s:"From lungs (O₂-rich)",lp:[1.42,0.04,-0.08],a:getAnchor("left-atrium",[0.24,0.12,0.06]),c:"#eb6a75"},
-    {id:"right-ventricle",t:"RIGHT VENTRICLE",s:"Pumps to lungs",lp:[-1.36,-0.56,0.52],a:getAnchor("right-ventricle",[-0.08,-0.02,0.26]),c:"#58a8ff"},
-    {id:"left-ventricle",t:"LEFT VENTRICLE",s:"Pumps to body",lp:[1.38,-0.54,0.32],a:getAnchor("left-ventricle",[0.18,-0.05,0.22]),c:"#eb6a75"},
-    {id:"ventricular-wall",t:"MYOCARDIUM",s:"Thick left wall",lp:[1.28,-0.98,0.38],a:getAnchor("ventricular-wall",[0.32,-0.32,0.28]),c:"#f1c77c"},
-    {id:"ascending-aorta",t:"ASCENDING AORTA",s:"Exits left ventricle",lp:[-1.28,0.46,0.28],a:getAnchor("ascending-aorta",[-0.06,0.06,0.18]),c:"#eb6a75"},
-    {id:"left-coronary",t:"LEFT CORONARY",s:"Feeds heart muscle",lp:[1.34,-0.22,0.52],a:getAnchor("left-coronary",[0.18,0.08,0.28]),c:"#f1c77c"},
-    {id:"right-coronary",t:"RIGHT CORONARY",s:"Feeds heart muscle",lp:[-1.38,-0.24,0.50],a:getAnchor("right-coronary",[-0.22,0.08,0.28]),c:"#f1c77c"},
-    // Valve callouts anchored directly to the valve indicator junctions
-    {id:"tricuspid-valve",t:"TRICUSPID VALVE",s:"Right AV gate",lp:[-1.38,-0.16,0.42],a:tricuspidPos,c:"#f1c77c"},
-    {id:"mitral-valve",t:"MITRAL VALVE",s:"Left AV gate",lp:[1.38,-0.24,0.34],a:mitralPos,c:"#f1c77c"},
-    {id:"pulmonary-valve",t:"PULMONARY VALVE",s:"RV exit gate",lp:[-1.34,0.36,0.44],a:pulmonaryPos,c:"#f1c77c"},
-    {id:"aortic-valve",t:"AORTIC VALVE",s:"LV exit gate",lp:[1.34,0.42,0.36],a:aorticPos,c:"#f1c77c"}
-  ];
-
-  specs.forEach(s=>{
-    const grp=makePillLabel(s.t,s.s,s.lp[0],s.lp[1],s.lp[2],s.a.x,s.a.y,s.a.z,s.c);
-    grp.visible=false;
-    labelsGroup.add(grp);
-    labelEntries[s.id]={group:grp};
-  });
-
-  // Blood flow curves traced directly through actual mesh centers
-  flowGroup=new THREE.Group();
-  heartRoot.add(flowGroup);
-  const deoxPts=[
-    getAnchor("superior-vena-cava",[0,0.28,0.02]),
-    getAnchor("superior-vena-cava",[0,-0.16,0.02]),
-    getAnchor("right-atrium",[0.04,0.08,0.12]),
-    tricuspidPos.clone(),
-    getAnchor("right-ventricle",[0,-0.08,0.12]),
-    pulmonaryPos.clone(),
-    getAnchor("pulmonary-trunk",[0.06,0.12,0.04]),
-    getAnchor("pulmonary-trunk",[0.24,0.28,-0.10])
-  ];
-  const oxPts=[
-    getAnchor("left-atrium",[0.38,0.18,-0.18]),
-    getAnchor("left-atrium",[0.02,0.02,0.05]),
-    mitralPos.clone(),
-    getAnchor("left-ventricle",[0.05,-0.10,0.08]),
-    aorticPos.clone(),
-    getAnchor("ascending-aorta",[0,0.14,0.04]),
-    getAnchor("aortic-arch",[0.02,0.18,-0.05]),
-    getAnchor("aortic-arch",[0.10,-0.05,-0.46])
-  ];
-
-  const makeFlow=(pts,hex,tubeHex)=>{
-    const curve=new THREE.CatmullRomCurve3(pts);
-    const tube=new THREE.Mesh(
-      new THREE.TubeGeometry(curve,48,0.020,8,false),
-      new THREE.MeshBasicMaterial({color:tubeHex,transparent:true,opacity:0.42,depthWrite:false})
-    );
-    flowGroup.add(tube);
-    const beadGeo=new THREE.SphereGeometry(0.042,12,10);
-    const beadMat=new THREE.MeshBasicMaterial({color:hex});
-    for(let i=0;i<7;i++){
-      const bead=new THREE.Mesh(beadGeo,beadMat);
-      flowGroup.add(bead);
-      flowParticles.push({mesh:bead,curve,offset:i/7,speed:0.20});
-    }
-  };
-  makeFlow(deoxPts,0x4da3ff,0x1f6fd1);
-  makeFlow(oxPts,0xff5964,0xd93848);
-  flowGroup.visible=showFlow;
-}
-
-function resetChamberScales(){
-  Object.keys(heartParts).forEach(name=>{
-    const m=heartParts[name];
-    if(m.userData.baseScale)m.scale.copy(m.userData.baseScale);
-  });
-}
-
-function updateCardiacCycle(elapsed){
-  // 1.0 Hz educational slow-motion cardiac cycle (~60 bpm)
-  const phase=elapsed%1.0;
-  let phaseName="Joint diastole";
-  let dotColor="#6ce1d7";
-  let atrialSqueeze=0,ventSqueeze=0,vesselPulse=0,avOpen=0.68,slOpen=0.0;
-
-  if(phase<0.16){
-    // Atrial systole: atria contract, AV valves open wide, ventricles fill
-    phaseName="Atrial systole";
-    dotColor="#f1c77c";
-    const t=Math.sin((phase/0.16)*Math.PI);
-    atrialSqueeze=t*0.075;
-    ventSqueeze=-t*0.02;
-    avOpen=0.95;
-    slOpen=0.0;
-  }else if(phase<0.46){
-    // Ventricular systole: ventricles contract, AV shut, semilunar open
-    phaseName="Ventricular systole";
-    dotColor="#eb6a75";
-    const t=Math.sin(((phase-0.16)/0.30)*Math.PI);
-    ventSqueeze=t*0.085;
-    atrialSqueeze=-t*0.018;
-    vesselPulse=t*0.032;
-    avOpen=0.04;
-    slOpen=0.92;
-  }else{
-    // Joint diastole: all chambers relax & passively refill
-    phaseName="Joint diastole";
-    dotColor="#6ce1d7";
-    const t=Math.sin(((phase-0.46)/0.54)*Math.PI);
-    avOpen=0.45+0.25*t;
-    slOpen=0.02;
-  }
-
-  if(phaseName!==lastPhaseName){
-    lastPhaseName=phaseName;
-    const pl=$("phaseLabel"),pd=$("phaseDot"),vp=$("vrPhase");
-    if(pl)pl.textContent=phaseName;
-    if(pd)pd.style.background=dotColor;
-    if(vp)vp.textContent=phaseName.toUpperCase();
-  }
-
-  // Scale actual anatomical meshes subtly around their base scale
-  const scaleMesh=(name,s)=>{
-    const m=heartParts[name];
-    if(m&&m.userData.baseScale){
-      m.scale.set(m.userData.baseScale.x*(1-s),m.userData.baseScale.y*(1-s*0.55),m.userData.baseScale.z*(1-s));
-    }
-  };
-  scaleMesh("right-atrium",atrialSqueeze);
-  scaleMesh("left-atrium",atrialSqueeze);
-  scaleMesh("right-ventricle",ventSqueeze);
-  scaleMesh("left-ventricle",ventSqueeze);
-  scaleMesh("ventricular-wall",ventSqueeze*0.85);
-  scaleMesh("ascending-aorta",-vesselPulse);
-  scaleMesh("pulmonary-trunk",-vesselPulse);
-
-  // Animate educational valve leaflet angles
-  if(valveGroup&&valveGroup.visible){
-    const avAng=avOpen*0.95;
-    const slAng=slOpen*0.95;
-    if(valveIndicators.tricuspid){valveIndicators.tricuspid.l1.rotation.y=avAng;valveIndicators.tricuspid.l2.rotation.y=-avAng}
-    if(valveIndicators.mitral){valveIndicators.mitral.l1.rotation.y=avAng;valveIndicators.mitral.l2.rotation.y=-avAng}
-    if(valveIndicators.pulmonary){valveIndicators.pulmonary.l1.rotation.y=slAng;valveIndicators.pulmonary.l2.rotation.y=-slAng}
-    if(valveIndicators.aortic){valveIndicators.aortic.l1.rotation.y=slAng;valveIndicators.aortic.l2.rotation.y=-slAng}
-  }
-}
-
-function setupLab(){
-  if(renderer){resize3D();return}
-  const host=$("viewer");
-  if(!window.THREE||!THREE.GLTFLoader){$("modelStatus").textContent="3D engine failed to load";return}
-  try{
-    scene=new THREE.Scene();
-    scene.background=new THREE.Color(0xe6eef4);
-    scene.fog=new THREE.Fog(0xe6eef4,14,32);
-
-    // Camera rig separates guided viewpoint motion from phone VR head tracking
-    cameraRig=new THREE.Group();
-    cameraRig.position.set(0,0.08,4.95);
-    scene.add(cameraRig);
-    camera=new THREE.PerspectiveCamera(46,host.clientWidth/host.clientHeight,0.1,80);
-    cameraRig.add(camera);
-    cameraTargetCur.set(0,0,0);
-
-    renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
-    renderer.setSize(host.clientWidth,host.clientHeight);
-    renderer.outputEncoding=THREE.sRGBEncoding;
-    renderer.toneMapping=THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure=1.08;
-    host.insertBefore(renderer.domElement,host.querySelector(".vlabel"));
-
-    // Refined scientific visualization studio lighting
-    scene.add(new THREE.HemisphereLight(0xf8fbff,0x8ea4b8,1.15));
-    const key=new THREE.DirectionalLight(0xfff5ec,1.65);key.position.set(3.5,5.0,5.2);scene.add(key);
-    const fill=new THREE.DirectionalLight(0xd2e6fb,0.90);fill.position.set(-4.5,1.2,3.4);scene.add(fill);
-    const rim=new THREE.DirectionalLight(0xffdfd4,0.85);rim.position.set(0.2,3.0,-4.8);scene.add(rim);
-
-    createStudioDome();
-    floorRing=createFloorRing();
-    thoraxGroup=createThoraxReference();
-    thoraxGroup.visible=lessonIndex===0;
-
-    clock=new THREE.Clock();
-    stereo=new THREE.StereoCamera();
-    stereo.eyeSep=0.064;
-
-    const loader=new THREE.GLTFLoader();
-    loader.load("https://appassets.androidplatform.net/assets/heart.glb",gltf=>{
-      const raw=gltf.scene;
-      const box=new THREE.Box3().setFromObject(raw);
-      const sz=box.getSize(new THREE.Vector3());
-      const ctr=box.getCenter(new THREE.Vector3());
-      const normScale=2.15/Math.max(sz.x,sz.y,sz.z);
-
-      heartRoot=new THREE.Group();
-      raw.position.sub(ctr);
-      raw.scale.setScalar(normScale);
-      heartRoot.add(raw);
-      scene.add(heartRoot);
-      heartRoot.updateMatrixWorld(true);
-
-      // Register all 11 anatomical meshes with polished PBR materials & exact world bounds
-      raw.traverse(o=>{
-        if(!o.isMesh||!o.name)return;
-        if(o.material){
-          o.material=o.material.clone();
-          o.material.side=THREE.DoubleSide;
-          if(typeof o.material.roughness==="number")o.material.roughness=0.52;
-          if(typeof o.material.metalness==="number")o.material.metalness=0.04;
-        }
-        o.userData.baseScale=o.scale.clone();
-        heartParts[o.name]=o;
-        const mb=new THREE.Box3().setFromObject(o);
-        partBounds[o.name]={center:mb.getCenter(new THREE.Vector3()),size:mb.getSize(new THREE.Vector3())};
-      });
-
-      modelLoaded=true;
-      buildLabelsAndIndicators();
-      applyLessonState();
-      $("modelStatus").textContent="11-part anatomical heart ready · BodyParts3D";
-    },undefined,e=>{
-      console.error("Failed to load heart.glb",e);
-      $("modelStatus").textContent="Heart model unavailable";
-    });
-
-    // Pointer & touch orbit + wheel/pinch zoom
-    let down=false,lastX=0,lastY=0;
-    renderer.domElement.addEventListener("pointerdown",e=>{
-      if(vrMode)return;
-      down=true;userInteracting=true;autoRotate=false;lastX=e.clientX;lastY=e.clientY;
-      renderer.domElement.setPointerCapture(e.pointerId);
-      syncToolButtons();
-    });
-    const endDrag=()=>{down=false;userInteracting=false};
-    renderer.domElement.addEventListener("pointerup",endDrag);
-    renderer.domElement.addEventListener("pointercancel",endDrag);
-    renderer.domElement.addEventListener("pointermove",e=>{
-      if(!down||vrMode)return;
-      targetRotY+=(e.clientX-lastX)*0.0085;
-      targetRotX=Math.max(-1.1,Math.min(1.1,targetRotX+(e.clientY-lastY)*0.0075));
-      lastX=e.clientX;lastY=e.clientY;
-    });
-    renderer.domElement.addEventListener("wheel",e=>{
-      if(vrMode)return;
-      e.preventDefault();
-      cameraGoal.z=Math.max(2.2,Math.min(7.5,cameraGoal.z+e.deltaY*0.0025));
-    },{passive:false});
-    let lastTouchDist=0;
-    renderer.domElement.addEventListener("touchmove",e=>{
-      if(vrMode||e.touches.length!==2)return;
-      const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
-      if(lastTouchDist)cameraGoal.z=Math.max(2.2,Math.min(7.5,cameraGoal.z+(lastTouchDist-d)*0.01));
-      lastTouchDist=d;
-    },{passive:true});
-    renderer.domElement.addEventListener("touchend",()=>lastTouchDist=0);
-
-    const animate=()=>{
-      rafLoop();
-    };
-    function rafLoop(){
-      requestAnimationFrame(rafLoop);
-      const dt=Math.min(clock.getDelta(),0.05);
-      const elapsed=clock.elapsedTime;
-      const damp=1-Math.exp(-dt*4.5);
-
-      if(modelLoaded){
-        if(autoRotate&&!vrMode&&!userInteracting)targetRotY+=dt*0.24;
-        curRotY+=(targetRotY-curRotY)*damp;
-        curRotX+=(targetRotX-curRotX)*damp;
-        heartRoot.rotation.y=curRotY;
-        heartRoot.rotation.x=curRotX;
-        if(thoraxGroup&&thoraxGroup.visible){thoraxGroup.rotation.y=curRotY;thoraxGroup.rotation.x=curRotX}
-        if(beatEnabled)updateCardiacCycle(elapsed);
-      }
-
-      if(flowGroup&&flowGroup.visible){
-        for(let i=0;i<flowParticles.length;i++){
-          const p=flowParticles[i];
-          const t=(elapsed*p.speed+p.offset)%1;
-          p.curve.getPointAt(t,tmpPt);
-          p.mesh.position.copy(tmpPt);
-        }
-      }
-
-      // Smoothly move cameraRig; in VR mode, child camera quaternion belongs exclusively to head tracking
-      cameraRig.position.lerp(cameraGoal,damp);
-      cameraTargetCur.lerp(cameraTargetGoal,damp);
-      tmpLookMat.lookAt(cameraRig.position,cameraTargetCur,tmpWorldUp);
-      tmpTargetQ.setFromRotationMatrix(tmpLookMat);
-      cameraRig.quaternion.slerp(tmpTargetQ,damp);
-
-      if(vrMode){
-        camera.quaternion.copy(headDeltaQuaternion);
-        const w=host.clientWidth,h=host.clientHeight,half=Math.floor(w/2);
-        camera.aspect=(w/2)/Math.max(1,h);
-        camera.updateProjectionMatrix();
-        stereo.update(camera);
-        renderer.setScissorTest(true);
-        renderer.setViewport(0,0,half,h);
-        renderer.setScissor(0,0,half,h);
-        renderer.render(scene,stereo.cameraL);
-        renderer.setViewport(half,0,w-half,h);
-        renderer.setScissor(half,0,w-half,h);
-        renderer.render(scene,stereo.cameraR);
-        renderer.setScissorTest(false);
-      }else{
-        camera.quaternion.identity();
-        renderer.render(scene,camera);
-      }
-    }
-    animate();
-    window.addEventListener("resize",resize3D);
-  }catch(e){
-    console.error(e);
-    $("modelStatus").textContent="3D renderer unavailable on this device";
-  }
-}
-
-function setVr(on){
-  vrMode=!!on;
-  document.body.classList.toggle("vr-active",vrMode);
-  const host=$("viewer");
-  host.classList.toggle("vr",vrMode);
-  $("vrHud").classList.toggle("active",vrMode);
-  $("enterVr").textContent=vrMode?"VR SESSION ACTIVE":"ENTER IMMERSIVE HEART VR ↗";
-  if(vrMode){
-    autoRotate=false;
-    baseHeadQuaternion=null;
-    headDeltaQuaternion.identity();
-    cameraRig.position.copy(cameraGoal);
-    cameraTargetCur.copy(cameraTargetGoal);
-    if(window.Vexedus&&window.Vexedus.startHeadTracking)window.Vexedus.startHeadTracking();
-    $("vrCaption").textContent=lessons[lessonIndex].title;
-    speakVrIntro();
-  }else{
-    if(window.Vexedus&&window.Vexedus.stopHeadTracking)window.Vexedus.stopHeadTracking();
-    stopVoice();
-    baseHeadQuaternion=null;
-    headDeltaQuaternion.identity();
-    camera.quaternion.identity();
-    applyLessonState();
-  }
-  syncToolButtons();
-  resize3D();
-}
-
-function startVrCaptions(text){
-  clearInterval(captionTimer);
-  captionText=text;captionFallback=true;
-  const words=text.trim().split(/\s+/);
-  let i=0;const el=$("vrCaption");el.classList.add("show");
-  const tick=()=>{
-    el.textContent=words.slice(Math.max(0,i-4),i+1).join(" ");
-    i++;
-    if(i>=words.length){clearInterval(captionTimer);captionTimer=0;setTimeout(()=>{if(vrMode)el.classList.remove("show")},1300)}
-  };
-  tick();
-  captionTimer=setInterval(tick,330);
-}
-function speakVrText(text){
-  if(!vrMode)return;
-  startVrCaptions(text);
-  if(window.Vexedus&&window.Vexedus.speak)window.Vexedus.speak(text);
-  else if("speechSynthesis"in window){
-    speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(text);
-    u.rate=.91;
-    speechSynthesis.speak(u);
-  }
-}
-window.onSpeechRange=(start,end)=>{
-  if(!vrMode||!captionText)return;
-  if(captionFallback){clearInterval(captionTimer);captionTimer=0;captionFallback=false}
-  const words=captionText.slice(0,end).trim().split(/\s+/);
-  $("vrCaption").textContent=words.slice(-5).join(" ");
-  $("vrCaption").classList.add("show");
-};
-window.onSpeechDone=()=>{setTimeout(()=>{if(vrMode)$("vrCaption").classList.remove("show")},900)};
-function speakVrIntro(){
-  const intro="Welcome to the human heart. Look around naturally and take in its shape. "+lessons[lessonIndex].voice;
-  speakVrText(intro);
-}
-function changeVrLesson(delta){
-  lessonIndex=Math.max(0,Math.min(lessons.length-1,lessonIndex+delta));
-  renderLesson();stopVoice();
-  if(vrMode)speakVrText(lessons[lessonIndex].voice);
-}
-$("vrPrevious").addEventListener("click",()=>changeVrLesson(-1));
-$("vrNext").addEventListener("click",()=>changeVrLesson(1));
-$("vrRecenter").addEventListener("click",()=>{baseHeadQuaternion=null;headDeltaQuaternion.identity()});
-$("enterVr").addEventListener("click",()=>{if(!renderer)setupLab();setVr(true)});
-$("exitVr").addEventListener("click",()=>setVr(false));
-
-window.checkContentUpdates=checkContentUpdates;
-window.onHeadPose=(w,x,y,z)=>{
-  if(!vrMode||!camera)return;
-  tmpSensorQ.set(x,y,z,w).normalize();
-  if(!baseHeadQuaternion){baseHeadQuaternion=tmpSensorQ.clone();return}
-  tmpBaseInvQ.copy(baseHeadQuaternion).invert();
-  tmpDeltaQ.copy(tmpBaseInvQ).multiply(tmpSensorQ).invert();
-  headDeltaQuaternion.slerp(tmpDeltaQ,0.22);
-};
-
-function resize3D(){
-  if(!renderer)return;
-  const host=$("viewer");
-  const w=host.clientWidth||1,h=host.clientHeight||1;
-  camera.aspect=vrMode?(w/2)/h:w/h;
-  camera.updateProjectionMatrix();
-  renderer.setSize(w,h);
-}
-
-function renderQuiz(){
-  const area=$("quizArea");
-  if(quizIndex>=questions.length){
-    const pct=Math.round(quizScore/questions.length*100);
-    localStorage.setItem("vxScore",String(pct));
-    area.innerHTML="";
-    const card=document.createElement("div");card.className="card";
-    const h=document.createElement("h2");h.textContent=pct+"%";
-    const p=document.createElement("p");p.textContent="You answered "+quizScore+" of "+questions.length+" correctly.";
-    const b=document.createElement("button");b.className="primary";b.textContent="TRY AGAIN";
-    b.addEventListener("click",()=>{quizIndex=0;quizScore=0;renderQuiz()});
-    card.append(h,p,b);area.append(card);return;
-  }
-  const q=questions[quizIndex];area.innerHTML="";
-  const count=document.createElement("p");count.className="muted";
-  count.textContent="QUESTION "+(quizIndex+1)+" / "+questions.length+" · SCORE "+quizScore;
-  const card=document.createElement("div");card.className="question";
-  const title=document.createElement("h3");title.textContent=q[0];card.append(title);
-  const feedback=document.createElement("p");feedback.className="muted";
-  q[1].forEach((opt,i)=>{
-    const b=document.createElement("button");b.className="option";b.textContent=String.fromCharCode(65+i)+". "+opt;
-    b.addEventListener("click",()=>{
-      if(answered)return;answered=true;
-      if(i===q[2])quizScore++;
-      card.querySelectorAll(".option").forEach((x,j)=>{x.disabled=true;if(j===q[2])x.classList.add("correct");else if(j===i)x.classList.add("wrong")});
-      feedback.textContent=q[3];next.classList.remove("hide");
-    });
-    card.append(b);
-  });
-  card.append(feedback);
-  const next=document.createElement("button");next.className="primary hide";next.textContent="NEXT QUESTION →";
-  next.addEventListener("click",()=>{quizIndex++;answered=false;renderQuiz()});
-  card.append(next);area.append(count,card);
-}
-
-document.addEventListener("visibilitychange",()=>{if(document.hidden)stopVoice()});
-renderProgress();
-})();
-</script></body></html>
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script src="sound.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

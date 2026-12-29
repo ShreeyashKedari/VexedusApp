@@ -13,18 +13,27 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Validate embedded JavaScript syntax
+      - name: Validate web assets and JavaScript syntax
         run: |
           python3 - <<'PY'
           import re
           from pathlib import Path
-          html = Path("app/src/main/assets/index.html").read_text()
-          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
-          if not scripts:
-              raise SystemExit("No inline application script found")
-          Path("/tmp/vexedus-app.js").write_text("\n".join(scripts))
+          assets = Path("app/src/main/assets")
+          for p in [assets / "index.html", assets / "design-system.css", assets / "sound.js", assets / "app.js"]:
+              text = p.read_text(encoding="utf-8")
+              for ch, label in [("\u2028", "U+2028"), ("\u2029", "U+2029")]:
+                  if ch in text:
+                      raise SystemExit(f"Illegal {label} line separator in {p}")
+          html = (assets / "index.html").read_text(encoding="utf-8")
+          for ref in re.findall(r'(?:src|href)="([^"#]+)"', html):
+              if ref.startswith(("http", "data:")) or ref in ("three.min.js", "GLTFLoader.js"):
+                  continue
+              if not (assets / ref).is_file():
+                  raise SystemExit(f"Missing local asset reference: {ref}")
+          print("Asset references and line separators OK")
           PY
-          node --check /tmp/vexedus-app.js
+          node --check app/src/main/assets/sound.js
+          node --check app/src/main/assets/app.js
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -87,7 +96,7 @@ jobs:
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: vexedus-android-v1.2
+          name: vexedus-android-v1.3
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
