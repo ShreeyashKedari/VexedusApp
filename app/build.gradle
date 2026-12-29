@@ -32,6 +32,7 @@ android {
         if (hasReleaseSigning) {
             release {
                 storeFile rootProject.file(releaseSigning['storeFile'])
+                storeType 'PKCS12'
                 storePassword releaseSigning['storePassword']
                 keyAlias releaseSigning['keyAlias']
                 keyPassword releaseSigning['keyPassword']
