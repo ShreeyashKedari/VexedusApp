@@ -2,14 +2,15 @@ package com.vexedus.blackhole
 
 import android.app.Activity
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.view.WindowManager
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
@@ -21,6 +22,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         tts = TextToSpeech(this, this)
+        WebView.setWebContentsDebuggingEnabled(true)
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -28,8 +30,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             settings.allowContentAccess = false
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.mediaPlaybackRequiresUserGesture = false
-            webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest, error: android.webkit.WebResourceError) {
+                    Log.e("VEXEDUS", "Web resource error: ${request.url} / ${error.description}")
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                    Log.d("VEXEDUS_JS", "${message.message()} at ${message.sourceId()}:${message.lineNumber()}")
+                    return true
+                }
+            }
             addJavascriptInterface(VoiceBridge(), "Vexedus")
         }
         setContentView(web)
@@ -40,7 +51,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         ttsReady = status == TextToSpeech.SUCCESS
         if (ttsReady) {
-            tts?.language = Locale.UK
+            val result = tts?.setLanguage(Locale.UK)
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts?.setLanguage(Locale.getDefault())
+            }
             tts?.setSpeechRate(0.94f)
         }
     }
@@ -48,9 +62,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     inner class VoiceBridge {
         @JavascriptInterface fun speak(text: String) {
             runOnUiThread {
-                if (ttsReady) {
-                    tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "vexedus-lesson")
-                }
+                if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "vexedus-lesson")
+                else Log.w("VEXEDUS", "Text-to-speech engine is not ready")
             }
         }
         @JavascriptInterface fun stop() {
