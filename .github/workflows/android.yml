@@ -31,6 +31,10 @@ jobs:
           curl -fL --retry 3 https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js -o app/src/main/assets/three.min.js
           curl -fL --retry 3 https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js -o app/src/main/assets/GLTFLoader.js
           curl -fL --retry 3 https://cdn.jsdelivr.net/gh/organui/heart-3d@c72ce6654ff8e282942f97750d3104f55ef4fc3d/public/models/heart.glb -o app/src/main/assets/heart.glb
+          curl -fL --retry 3 "https://mint.gg/free-3d-models/human-heart-and-lungs-model?download=glb" -o app/src/main/assets/heart-lungs.glb
+          curl -fL --retry 3 "https://mint.gg/free-3d-models/heart-cross-section-model?download=glb" -o app/src/main/assets/heart-cross-section.glb
+          test "$(wc -c < app/src/main/assets/heart-lungs.glb)" -gt 500000
+          test "$(wc -c < app/src/main/assets/heart-cross-section.glb)" -gt 500000
           test "$(wc -c < app/src/main/assets/heart.glb)" -gt 100000
       - name: Restore persistent release signing key
         if: env.VEXEDUS_SIGNING_BUNDLE != ''
