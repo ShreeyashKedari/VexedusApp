@@ -4,6 +4,9 @@ import android.app.Activity
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.os.Bundle
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.content.Context
 import android.graphics.Color
 import android.hardware.Sensor
@@ -36,6 +39,9 @@ class MainActivity : Activity(), SensorEventListener {
     private val remappedMatrix = FloatArray(9)
     private val orientationAngles = FloatArray(3)
     private lateinit var vrButton: Button
+    private lateinit var audioButton: Button
+    private var audioEnabled = true
+    private var ambience: AmbientAudio? = null
     private lateinit var lessonText: TextView
     private var lesson = 0
 
@@ -81,7 +87,8 @@ class MainActivity : Activity(), SensorEventListener {
         val prev = makeButton("‹ BACK") { setLesson((lesson + 5) % 6) }
         val next = makeButton("NEXT ›") { setLesson((lesson + 1) % 6) }
         vrButton = makeButton("PHONE VR: OFF") { toggleVr() }
-        actions.addView(prev); actions.addView(next); actions.addView(vrButton)
+        audioButton = makeButton("AUDIO: ON") { toggleAudio() }
+        actions.addView(prev); actions.addView(next); actions.addView(vrButton); actions.addView(audioButton)
         panel.addView(actions)
         val p = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM); p.setMargins(12, 0, 12, 12)
         root.addView(panel, p)
@@ -94,6 +101,12 @@ class MainActivity : Activity(), SensorEventListener {
         setOnClickListener { action() }
     }
     private fun setLesson(index: Int) { lesson = index; lessonText.text = "${lessonTitles[index]}\n${lessonCopy[index]}" }
+    private fun toggleAudio() {
+        audioEnabled = !audioEnabled
+        audioButton.text = if (audioEnabled) "AUDIO: ON" else "AUDIO: OFF"
+        if (audioEnabled) { ambience = AmbientAudio().also { it.start() } }
+        else { ambience?.stop(); ambience = null }
+    }
     private fun toggleVr() {
         vrMode = !vrMode; baseYaw = Float.NaN; renderer.setPhoneVr(vrMode)
         vrButton.text = if (vrMode) "PHONE VR: ON · EXIT" else "PHONE VR: OFF"
@@ -102,8 +115,13 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onResume() {
         super.onResume(); hideSystemUi(); glView.onResume()
         rotationSensor?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
+        if (audioEnabled && ambience == null) ambience = AmbientAudio().also { it.start() }
     }
-    override fun onPause() { sensorManager.unregisterListener(this); glView.onPause(); super.onPause() }
+    override fun onPause() {
+        sensorManager.unregisterListener(this)
+        ambience?.stop(); ambience = null
+        glView.onPause(); super.onPause()
+    }
     override fun onSensorChanged(event: SensorEvent) {
         if (!vrMode || event.sensor.type != Sensor.TYPE_ROTATION_VECTOR) return
         SensorManager.getRotationMatrixFromVector(sensorMatrix, event.values)
@@ -121,6 +139,59 @@ class MainActivity : Activity(), SensorEventListener {
     private fun hideSystemUi() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
+    }
+}
+
+
+private class AmbientAudio {
+    @Volatile private var running = false
+    private var track: AudioTrack? = null
+    private var worker: Thread? = null
+
+    fun start() {
+        if (running) return
+        val rate = 22050
+        val frames = rate
+        val pcm = ShortArray(frames * 2)
+        var noiseState = 0x13579BDF
+        var lowNoise = 0.0
+        for (i in 0 until frames) {
+            val t = i.toDouble() / rate
+            noiseState = noiseState * 1664525 + 1013904223
+            val white = ((noiseState ushr 8) / 8388608.0) - 1.0
+            lowNoise += (white - lowNoise) * 0.018
+            val swell = 0.72 + 0.28 * kotlin.math.sin(2.0 * Math.PI * 0.075 * t)
+            val drone = kotlin.math.sin(2.0 * Math.PI * 46.0 * t) * 0.34 +
+                kotlin.math.sin(2.0 * Math.PI * 69.0 * t + 0.4) * 0.20 +
+                kotlin.math.sin(2.0 * Math.PI * 92.0 * t + 1.1) * 0.10
+            val sample = ((drone + lowNoise * 0.16) * swell * 0.055).coerceIn(-0.9, 0.9)
+            pcm[i * 2] = (sample * 32767.0 * 0.96).toInt().toShort()
+            pcm[i * 2 + 1] = (sample * 32767.0).toInt().toShort()
+        }
+        val minBytes = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+        val audio = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+            .setBufferSizeInBytes(maxOf(minBytes, pcm.size * 2))
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+        track = audio
+        running = true
+        audio.play()
+        worker = Thread {
+            while (running) {
+                val written = audio.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
+                if (written < 0) break
+            }
+        }.apply { name = "VEXEDUS-Ambience"; isDaemon = true; start() }
+    }
+
+    fun stop() {
+        running = false
+        try { track?.pause(); track?.flush(); track?.stop() } catch (_: Exception) {}
+        try { worker?.join(150) } catch (_: InterruptedException) {}
+        try { track?.release() } catch (_: Exception) {}
+        track = null; worker = null
     }
 }
 
