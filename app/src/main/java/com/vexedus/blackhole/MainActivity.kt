@@ -42,7 +42,7 @@ class MainActivity : Activity(), SensorEventListener {
     private var filteredPitch = 0f
     private lateinit var vrButton: Button
     private lateinit var audioButton: Button
-    private var audioEnabled = true
+    private var audioEnabled = false
     private var ambience: AmbientAudio? = null
     private lateinit var lessonText: TextView
     private var lesson = 0
@@ -91,7 +91,7 @@ class MainActivity : Activity(), SensorEventListener {
         val prev = makeButton("‹ BACK") { setLesson((lesson + 5) % 6) }
         val next = makeButton("NEXT ›") { setLesson((lesson + 1) % 6) }
         vrButton = makeButton("PHONE VR: OFF") { toggleVr() }
-        audioButton = makeButton("AUDIO: ON") { toggleAudio() }
+        audioButton = makeButton("AUDIO: OFF") { toggleAudio() }
         actions.addView(prev); actions.addView(next); actions.addView(vrButton); actions.addView(audioButton)
         panel.addView(actions)
         val p = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM); p.setMargins(12, 0, 12, 12)
@@ -108,8 +108,15 @@ class MainActivity : Activity(), SensorEventListener {
     private fun toggleAudio() {
         audioEnabled = !audioEnabled
         audioButton.text = if (audioEnabled) "AUDIO: ON" else "AUDIO: OFF"
-        if (audioEnabled) { ambience = AmbientAudio().also { it.start() } }
-        else { ambience?.stop(); ambience = null }
+        if (audioEnabled) {
+            try { ambience = AmbientAudio().also { it.start() } }
+            catch (e: Exception) {
+                audioEnabled = false
+                audioButton.text = "AUDIO: OFF"
+                ambience = null
+                android.util.Log.e("VEXEDUS", "Audio initialization failed", e)
+            }
+        } else { ambience?.stop(); ambience = null }
     }
     private fun toggleVr() {
         vrMode = !vrMode; baseYaw = Float.NaN; renderer.setPhoneVr(vrMode)
@@ -119,7 +126,14 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onResume() {
         super.onResume(); hideSystemUi(); glView.onResume()
         rotationSensor?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
-        if (audioEnabled && ambience == null) ambience = AmbientAudio().also { it.start() }
+        if (audioEnabled && ambience == null) {
+            try { ambience = AmbientAudio().also { it.start() } }
+            catch (e: Exception) {
+                audioEnabled = false
+                if (::audioButton.isInitialized) audioButton.text = "AUDIO: OFF"
+                android.util.Log.e("VEXEDUS", "Audio resume failed", e)
+            }
+        }
     }
     override fun onPause() {
         sensorManager.unregisterListener(this)
@@ -225,8 +239,16 @@ private class BlackHoleRenderer : GLSurfaceView.Renderer {
         val vertices = floatArrayOf(-1f,-1f, 3f,-1f, -1f,3f)
         vertexBuffer = ByteBuffer.allocateDirect(vertices.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         vertexBuffer.put(vertices).position(0)
-        program = linkProgram(VERTEX, FRAGMENT)
-        aPosition = GLES30.glGetAttribLocation(program, "aPosition")
+        program = try {
+            linkProgram(VERTEX, FRAGMENT)
+        } catch (e: Exception) {
+            android.util.Log.e("VEXEDUS", "Main shader failed; using compatibility fallback", e)
+            try { linkProgram(VERTEX, FALLBACK_FRAGMENT) } catch (fallback: Exception) {
+                android.util.Log.e("VEXEDUS", "Fallback shader failed", fallback)
+                0
+            }
+        }
+        aPosition = if (program != 0) GLES30.glGetAttribLocation(program, "aPosition") else -1
         uResolution = GLES30.glGetUniformLocation(program, "uResolution")
         uTime = GLES30.glGetUniformLocation(program, "uTime")
         uYaw = GLES30.glGetUniformLocation(program, "uYaw")
@@ -237,7 +259,9 @@ private class BlackHoleRenderer : GLSurfaceView.Renderer {
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) { width = w; height = h; GLES30.glViewport(0,0,w,h) }
     override fun onDrawFrame(gl: GL10?) {
         val t = (System.nanoTime() - startNs) / 1_000_000_000f
-        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT); GLES30.glUseProgram(program)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        if (program == 0 || aPosition < 0) return
+        GLES30.glUseProgram(program)
         GLES30.glEnableVertexAttribArray(aPosition)
         GLES30.glVertexAttribPointer(aPosition, 2, GLES30.GL_FLOAT, false, 0, vertexBuffer)
         GLES30.glUniform1f(uTime, t); GLES30.glUniform1f(uYaw, yaw); GLES30.glUniform1f(uPitch, pitch)
@@ -268,6 +292,25 @@ private class BlackHoleRenderer : GLSurfaceView.Renderer {
             #version 300 es
             in vec2 aPosition;
             void main(){ gl_Position=vec4(aPosition,0.0,1.0); }
+        """
+        private const val FALLBACK_FRAGMENT = """
+            #version 300 es
+            precision mediump float;
+            out vec4 fragColor;
+            uniform vec2 uResolution;
+            void main() {
+                vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;
+                float r = length(p);
+                float disk = exp(-pow((p.y + 0.04 * sin(p.x * 8.0)) / 0.035, 2.0)) *
+                             smoothstep(0.55, 0.25, abs(p.x));
+                float ring = exp(-pow((r - 0.24) / 0.018, 2.0));
+                float hole = 1.0 - smoothstep(0.235, 0.25, r);
+                vec3 c = vec3(0.004, 0.008, 0.02);
+                c += disk * vec3(1.0, 0.28, 0.055);
+                c += ring * vec3(0.95, 0.68, 0.32);
+                c *= 1.0 - hole;
+                fragColor = vec4(c, 1.0);
+            }
         """
         private const val FRAGMENT = """
             #version 300 es
