@@ -979,7 +979,7 @@ body.vr-active .bottom-nav {
 /* Lab Segmented Tabs */
 .seg-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   padding: 4px;
   background: var(--surface-1);
@@ -990,7 +990,7 @@ body.vr-active .bottom-nav {
 .seg-tabs button {
   min-height: 40px;
   border-radius: var(--r-sm);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--ink-2);
   transition: background var(--t-fast), color var(--t-fast);
@@ -1045,6 +1045,7 @@ body.vr-active .bottom-nav {
 /* Study Mode overrides (hides 3D canvas for distraction-free reading) */
 body.study-only .viewer-frame,
 body.study-only .lab-dock,
+body.study-only .inspect-banner,
 body.study-only .legend-bar {
   display: none;
 }
@@ -1593,4 +1594,112 @@ body.focused-view .toast-stack { bottom: calc(20px + env(safe-area-inset-bottom)
   word-break: break-word;
   color: var(--ink-2);
 }
+
+/* VEXEDUS v1.5 Universal Lab, Audio & Experiment Controls */
+.lab-live-caption {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 6;
+  padding: 7px 12px;
+  border-radius: var(--r-sm);
+  background: rgba(10, 15, 20, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f0f5fa;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  text-align: center;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+body.vr-active .lab-live-caption { display: none !important; }
+
+.inspect-banner {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface-1);
+  border: 1px solid var(--accent-line);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.inspect-main { flex: 1; min-width: 170px; }
+.inspect-main strong { display: block; font-size: 0.85rem; color: var(--accent); }
+.inspect-main small { display: block; font-size: 0.76rem; color: var(--ink-2); margin-top: 2px; line-height: 1.4; }
+.inspect-actions { display: flex; align-items: center; gap: 6px; }
+
+.narration-preview {
+  margin: 4px 0 10px;
+  padding: 7px 10px;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  border-left: 2px solid var(--accent);
+  font-size: 0.78rem;
+  color: var(--ink-2);
+}
+
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+.telemetry-tile {
+  padding: 9px 11px;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.telemetry-tile span {
+  display: block;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+}
+.telemetry-tile strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.92rem;
+  font-family: var(--font-mono);
+  color: var(--ink);
+}
+
+.exp-controls { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.exp-control-row {
+  padding: 10px 12px;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.exp-control-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.exp-select {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: var(--r-xs);
+  background: var(--surface-1);
+  border: 1px solid var(--border-strong);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.exp-trial-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
 

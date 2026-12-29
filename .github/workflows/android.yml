@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Validate web assets, JS syntax, and NeuroSync tests
+      - name: Validate web assets, JS syntax, and automated tests
         run: |
           python3 - <<'PY'
           import re
@@ -24,6 +24,9 @@ jobs:
               assets / "design-system.css",
               assets / "sound.js",
               assets / "app.js",
+              *sorted((assets / "audio").glob("*.js")),
+              *sorted((assets / "engine").glob("*.js")),
+              *sorted((assets / "experiences").glob("*.js")),
               *sorted((assets / "neurosync").glob("*.js")),
           ]
           for p in files:
@@ -37,12 +40,12 @@ jobs:
                   continue
               if not (assets / ref).is_file():
                   raise SystemExit(f"Missing local asset reference: {ref}")
-          print("Asset references and line separators OK")
+          print("Asset references and line separators OK:", len(files), "files")
           PY
-          node --check app/src/main/assets/sound.js
-          for f in app/src/main/assets/neurosync/*.js; do node --check "$f"; done
-          node --check app/src/main/assets/app.js
-          node --test tests/neurosync.test.js
+          for f in app/src/main/assets/sound.js app/src/main/assets/audio/*.js app/src/main/assets/engine/*.js app/src/main/assets/experiences/*.js app/src/main/assets/neurosync/*.js app/src/main/assets/app.js; do
+            node --check "$f"
+          done
+          node --test tests/neurosync.test.js tests/v15-systems.test.js
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -105,7 +108,7 @@ jobs:
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: vexedus-android-v1.3
+          name: vexedus-android-v1.5
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14

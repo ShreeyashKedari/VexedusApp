@@ -1,6 +1,7 @@
 package com.vexedus.blackhole
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Color
 import android.hardware.Sensor
@@ -404,6 +405,46 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
         }
 
         @JavascriptInterface
+        fun getVoices(): String {
+            val arr = org.json.JSONArray()
+            if (ttsReady && tts != null) {
+                try {
+                    val voices = tts?.voices ?: emptySet()
+                    voices.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
+                        .sortedBy { it.name }
+                        .take(12)
+                        .forEach { v ->
+                            arr.put(JSONObject().apply {
+                                put("name", v.name)
+                                put("locale", v.locale.toLanguageTag())
+                                put("quality", v.quality)
+                            })
+                        }
+                } catch (e: Exception) {
+                    Log.w("VEXEDUS", "Voice list unavailable", e)
+                }
+            }
+            return arr.toString()
+        }
+
+        @JavascriptInterface
+        fun setVoice(voiceName: String): Boolean {
+            if (!ttsReady || tts == null || voiceName.isBlank()) return false
+            return try {
+                val match = tts?.voices?.firstOrNull { it.name == voiceName }
+                if (match != null) {
+                    tts?.voice = match
+                    true
+                } else {
+                    false
+                }
+            } catch (e: Exception) {
+                Log.w("VEXEDUS", "Voice selection failed", e)
+                false
+            }
+        }
+
+        @JavascriptInterface
         fun haptic(kind: String) {
             val allowed = when (kind) {
                 "tap", "select", "toggle", "confirm", "success", "complete", "error" -> kind
@@ -458,6 +499,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
             } catch (_: Exception) {
                 null
             }
+            val lowRam = try {
+                val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                am.isLowRamDevice
+            } catch (_: Exception) {
+                false
+            }
             val json = JSONObject().apply {
                 put("reducedMotion", isReducedMotionEnabled())
                 put("systemHaptics", isSystemHapticsEnabled())
@@ -465,9 +512,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
                 put("ringerNormal", isRingerNormal())
                 put("hasRotationSensor", rotationSensor != null)
                 put("ttsReady", ttsReady)
+                put("lowRamDevice", lowRam)
                 put("sdkInt", Build.VERSION.SDK_INT)
-                put("versionName", pkg?.versionName ?: "1.3")
-                put("versionCode", if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkg?.longVersionCode ?: 4L else 4L)
+                put("versionName", pkg?.versionName ?: "1.5")
+                put("versionCode", if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkg?.longVersionCode ?: 5L else 5L)
             }
             return json.toString()
         }

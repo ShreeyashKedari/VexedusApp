@@ -63,8 +63,16 @@
     <symbol id="i-play" viewBox="0 0 24 24">
       <path d="M7 5l12 7-12 7z"/>
     </symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24">
+      <rect x="6.5" y="5.5" width="4" height="13" rx="1"/>
+      <rect x="13.5" y="5.5" width="4" height="13" rx="1"/>
+    </symbol>
     <symbol id="i-stop" viewBox="0 0 24 24">
       <rect x="6" y="6" width="12" height="12" rx="2"/>
+    </symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24">
+      <path d="M9 3h6M10 3v5.5L5.2 17.6A2 2 0 0 0 7 20.5h10a2 2 0 0 0 1.8-2.9L14 8.5V3"/>
+      <path d="M7.5 14.5h9"/>
     </symbol>
     <symbol id="i-sun" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="4"/>
@@ -204,7 +212,7 @@
         <div class="eyebrow">YOUR WORKSPACE</div>
         <h1 class="title-xl home-greeting" id="homeGreeting">Ready to explore.</h1>
       </div>
-      <span class="badge badge-live">HSC · XII</span>
+      <span class="badge badge-live" id="homeSubjectBadge">VEXEDUS v1.5</span>
     </div>
 
     <!-- Hero Continue Learning Card -->
@@ -251,7 +259,7 @@
           <div class="quick-icon brass"><svg class="ic"><use href="#i-quiz"/></svg></div>
           <div>
             <strong>Knowledge Check</strong>
-            <small id="homeQuizMeta">6 questions ready</small>
+            <small id="homeQuizMeta">Diagnostic ready</small>
           </div>
         </button>
       </div>
@@ -260,7 +268,7 @@
     <!-- Lesson Journey Stepper -->
     <section class="section">
       <div class="section-head">
-        <h2 class="title-md">Active Lesson Path</h2>
+        <h2 class="title-md" id="homeStepperHeading">Active Lesson Path</h2>
         <button class="link-action" data-go="detail">Syllabus <svg class="ic ic-sm"><use href="#i-next"/></svg></button>
       </div>
       <div class="stepper" id="homeLessonStepper" role="list"></div>
@@ -269,7 +277,7 @@
     <!-- Featured & Discover Shelf -->
     <section class="section">
       <div class="section-head">
-        <h2 class="title-md">Discover Experiences</h2>
+        <h2 class="title-md">Immersive Worlds</h2>
         <button class="link-action" data-go="library">View library <svg class="ic ic-sm"><use href="#i-next"/></svg></button>
       </div>
       <div class="shelf" id="homeDiscoverShelf"></div>
@@ -280,26 +288,29 @@
   <section id="page-hub" class="page" aria-label="Learning Hub">
     <div class="eyebrow">LEARNING HUB</div>
     <h1 class="title-lg" style="margin-top:6px">Curriculum Map</h1>
-    <p class="body-copy" style="margin-top:6px">Structured subjects designed for interactive understanding. One flagship module is live now.</p>
+    <p class="body-copy" style="margin-top:6px">Structured disciplines running on the Universal Immersive Engine and NeuroSync.</p>
 
     <section class="section">
-      <div class="surface">
-        <div class="exp-card-top">
-          <span class="badge badge-live">Active · Class XII HSC</span>
-          <span class="meta mono-num" id="hubBioCount">0 / 6 lessons</span>
-        </div>
-        <h2 class="title-md" style="margin-top:12px">Biology — Human Circulatory System</h2>
-        <p class="body-copy" style="margin-top:6px">Explore cardiac anatomy, valves, pulmonary and systemic circuits, and the cardiac cycle using the 11-part BodyParts3D heart model.</p>
-        <div class="bar" style="margin:14px 0"><i id="hubBioBar" style="width:0%"></i></div>
-        <div class="btn-row">
-          <button class="btn btn-primary" data-go="detail">Open Module Details</button>
-          <button class="btn btn-secondary" id="hubLaunchLabBtn">Enter 3D Lab</button>
+      <div class="section-head"><h2 class="title-md">Live Interactive Modules</h2></div>
+      <div id="hubLiveModules" style="display:flex;flex-direction:column;gap:12px">
+        <div class="surface">
+          <div class="exp-card-top">
+            <span class="badge badge-live">Active · Class XII HSC</span>
+            <span class="meta mono-num" id="hubBioCount">0 / 6 lessons</span>
+          </div>
+          <h2 class="title-md" style="margin-top:12px">Biology — Human Circulatory System</h2>
+          <p class="body-copy" style="margin-top:6px">Explore cardiac anatomy, valves, pulmonary and systemic circuits, and the cardiac cycle using the 11-part BodyParts3D heart model.</p>
+          <div class="bar" style="margin:14px 0"><i id="hubBioBar" style="width:0%"></i></div>
+          <div class="btn-row">
+            <button class="btn btn-primary" data-open-exp="heart" data-dest="detail">Module Details</button>
+            <button class="btn btn-secondary" id="hubLaunchLabBtn" data-open-exp="heart" data-dest="lab">Enter 3D Lab</button>
+          </div>
         </div>
       </div>
     </section>
 
     <section class="section">
-      <div class="section-head"><h2 class="title-md">Planned Disciplines</h2></div>
+      <div class="section-head"><h2 class="title-md">Expanding Disciplines</h2></div>
       <div class="list-group" id="hubPlannedList"></div>
     </section>
   </section>
@@ -308,7 +319,7 @@
   <section id="page-library" class="page" aria-label="Experience Library">
     <div class="eyebrow">LIBRARY</div>
     <h1 class="title-lg" style="margin-top:6px">Interactive Worlds</h1>
-    <p class="body-copy" style="margin-top:6px">Filter available modules and upcoming scientific environments.</p>
+    <p class="body-copy" style="margin-top:6px">Launch live 3D virtual labs across Biology, Physics, and Chemistry or explore planned modules.</p>
 
     <div class="section" style="margin-top:16px">
       <label class="search-box">
@@ -325,17 +336,17 @@
   <section id="page-detail" class="page" aria-label="Experience Details">
     <div class="subhead">
       <button class="back-btn" data-back><svg class="ic ic-sm"><use href="#i-back"/></svg> Back</button>
-      <span class="badge badge-live">Live Module</span>
+      <span class="badge badge-live" id="detailBadge">Live Module</span>
     </div>
 
-    <div class="eyebrow">BIOLOGY · ANATOMY</div>
-    <h1 class="title-xl" style="margin-top:6px">The Human Heart</h1>
-    <p class="body-copy" style="margin-top:10px">Step inside an interactive 3D representation of the human heart built from BodyParts3D geometry. Inspect chambers, toggle cutaway views, follow educational blood pathways, and listen with synchronized narration.</p>
+    <div class="eyebrow" id="detailEyebrow">BIOLOGY · ANATOMY</div>
+    <h1 class="title-xl" id="detailTitle" style="margin-top:6px">The Human Heart</h1>
+    <p class="body-copy" id="detailDesc" style="margin-top:10px">Step inside an interactive 3D representation of the human heart built from BodyParts3D geometry.</p>
 
-    <div class="spec-strip">
-      <div class="spec-cell"><span>Structures</span><strong>11 parts</strong></div>
-      <div class="spec-cell"><span>Lessons</span><strong id="detailLessonCount">6 stages</strong></div>
-      <div class="spec-cell"><span>Est. Time</span><strong>12 min</strong></div>
+    <div class="spec-strip" id="detailSpecStrip">
+      <div class="spec-cell"><span id="detailSpec1Label">Components</span><strong id="detailSpec1Val">11 parts</strong></div>
+      <div class="spec-cell"><span>Stages</span><strong id="detailLessonCount">6 stages</strong></div>
+      <div class="spec-cell"><span id="detailSpec3Label">Est. Time</span><strong id="detailSpec3Val">12 min</strong></div>
     </div>
 
     <div class="btn-row" style="margin-top:12px">
@@ -346,19 +357,24 @@
         <svg class="ic ic-sm"><use href="#i-hub"/></svg> Study Mode
       </button>
     </div>
-    <button class="btn btn-ghost btn-block" id="detailStartVr" style="margin-top:8px">
-      <svg class="ic ic-sm"><use href="#i-vr"/></svg> Enter Stereoscopic VR Mode
-    </button>
+    <div class="btn-row" style="margin-top:8px">
+      <button class="btn btn-ghost" id="detailStartVr">
+        <svg class="ic ic-sm"><use href="#i-vr"/></svg> Stereoscopic VR
+      </button>
+      <button class="btn btn-ghost" id="detailStartQuiz">
+        <svg class="ic ic-sm"><use href="#i-quiz"/></svg> Knowledge Check
+      </button>
+    </div>
 
     <section class="section">
       <div class="section-head">
-        <h2 class="title-md">Lesson Syllabus</h2>
+        <h2 class="title-md">Guided Sequence</h2>
         <span class="meta mono-num" id="detailProgressMeta">0 of 6 completed</span>
       </div>
       <div class="list-group" id="detailSyllabusList"></div>
     </section>
 
-    <p class="attribution-note">
+    <p class="attribution-note" id="detailAttribution">
       <strong>Scientific scope:</strong> Anatomy geometry comes from BodyParts3D (© Database Center for Life Science, CC BY 4.0). Heartbeat phasing, valve gate indicators, and blood-flow particle paths are simplified educational models—not clinical simulations.
     </p>
   </section>
@@ -384,12 +400,12 @@
       </button>
     </div>
 
-    <!-- 3D Viewport (Preserved Stereo VR & BodyParts3D Heart Engine) -->
+    <!-- 3D Viewport (Preserved Stereo VR & Multi-Subject Universal Engine) -->
     <div class="viewer-frame" id="viewer">
       <div class="viewer-top-strip">
         <div class="viewer-pill">
           <span class="phase-indicator" id="phaseDot"></span>
-          <span id="phaseLabel">Joint diastole</span>
+          <span id="phaseLabel">Ready</span>
         </div>
         <button class="viewer-vr-btn" id="enterVr">
           <svg class="ic ic-sm"><use href="#i-vr"/></svg>
@@ -397,17 +413,20 @@
         </button>
       </div>
 
+      <!-- Synchronized Live Caption Pill (2D Lab) -->
+      <div class="lab-live-caption hide" id="labLiveCaption" role="status" aria-live="polite"></div>
+
       <!-- Loading / Error State Overlay -->
       <div class="viewer-overlay" id="viewerOverlay">
         <div class="loader-ring" id="viewerSpinner"></div>
-        <strong id="viewerOverlayTitle">Loading heart anatomy…</strong>
-        <small class="meta" id="viewerOverlaySub" style="color:#a9bccf;max-width:260px">Preparing 11-part BodyParts3D mesh locally.</small>
+        <strong id="viewerOverlayTitle">Loading 3D environment…</strong>
+        <small class="meta" id="viewerOverlaySub" style="color:#a9bccf;max-width:260px">Preparing assets locally.</small>
         <button class="btn btn-secondary btn-sm hide" id="viewerRetryBtn">Retry Loading</button>
       </div>
 
       <!-- Stereoscopic VR HUD (Preserved) -->
       <div class="vr-hud" id="vrHud">
-        <div class="vr-phase" id="vrPhase">JOINT DIASTOLE</div>
+        <div class="vr-phase" id="vrPhase">READY</div>
         <button class="vr-exit" id="exitVr">
           <svg class="ic ic-sm"><use href="#i-x"/></svg> EXIT VR
         </button>
@@ -416,7 +435,20 @@
           <button id="vrRecenter"><svg class="ic ic-sm"><use href="#i-recenter"/></svg> RECENTER</button>
           <button id="vrNext">NEXT <svg class="ic ic-sm"><use href="#i-next"/></svg></button>
         </div>
-        <div class="vr-caption" id="vrCaption" role="status" aria-live="polite">Welcome to the human heart.</div>
+        <div class="vr-caption" id="vrCaption" role="status" aria-live="polite">Welcome to VEXEDUS.</div>
+      </div>
+    </div>
+
+    <!-- Raycast Selection Banner -->
+    <div class="inspect-banner hide" id="labInspectBanner" aria-live="polite">
+      <div class="inspect-main">
+        <strong id="inspectTitle">Selected Component</strong>
+        <small id="inspectSummary"></small>
+      </div>
+      <div class="inspect-actions">
+        <button class="btn btn-secondary btn-sm" id="inspectFocusBtn">Focus</button>
+        <button class="btn btn-secondary btn-sm" id="inspectIsolateBtn">Isolate</button>
+        <button class="icon-btn" id="inspectCloseBtn" aria-label="Clear selection"><svg class="ic ic-sm"><use href="#i-x"/></svg></button>
       </div>
     </div>
 
@@ -424,29 +456,31 @@
     <div class="lab-dock" role="toolbar" aria-label="3D view controls">
       <button class="dock-btn" id="cutawayBtn"><svg class="ic ic-sm"><use href="#i-cut"/></svg> Cutaway</button>
       <button class="dock-btn active" id="labelsBtn"><svg class="ic ic-sm"><use href="#i-label"/></svg> Labels</button>
-      <button class="dock-btn" id="flowBtn"><svg class="ic ic-sm"><use href="#i-flow"/></svg> Flow</button>
-      <button class="dock-btn active" id="beatBtn"><svg class="ic ic-sm"><use href="#i-pulse"/></svg> Beat</button>
+      <button class="dock-btn" id="flowBtn"><svg class="ic ic-sm"><use href="#i-flow"/></svg> <span id="flowBtnText">Flow</span></button>
+      <button class="dock-btn active" id="beatBtn"><svg class="ic ic-sm"><use href="#i-pulse"/></svg> <span id="beatBtnText">Beat</span></button>
       <button class="dock-btn" id="autoBtn"><svg class="ic ic-sm"><use href="#i-rotate"/></svg> Auto</button>
-      <button class="dock-btn" id="backdropBtn"><svg class="ic ic-sm"><use href="#i-sun"/></svg> <span id="backdropBtnText">Light Lab</span></button>
+      <button class="dock-btn" id="speedBtn" title="Timeline speed"><svg class="ic ic-sm"><use href="#i-clock"/></svg> <span id="speedBtnText">1.0×</span></button>
+      <button class="dock-btn" id="backdropBtn"><svg class="ic ic-sm"><use href="#i-sun"/></svg> <span id="backdropBtnText">Clinical</span></button>
       <button class="dock-btn" id="resetBtn"><svg class="ic ic-sm"><use href="#i-reset"/></svg> Reset</button>
     </div>
 
-    <div class="legend-bar">
+    <div class="legend-bar" id="labLegendBar">
       <span><i class="dot" style="background:#3a8ef6"></i>O₂-poor flow</span>
       <span><i class="dot" style="background:#e94b57"></i>O₂-rich flow</span>
       <span><i class="dot" style="background:#e5b567"></i>Simplified valves</span>
     </div>
 
-    <!-- Segmented Panels: Lesson | Structures | Blood Route -->
+    <!-- Segmented Panels: Lesson | Structures | Pathway | Experiment -->
     <div class="seg-tabs" role="tablist" aria-label="Lab guide sections">
       <button class="active" data-labtab="lesson" role="tab" aria-selected="true">Lesson</button>
       <button data-labtab="structures" role="tab" aria-selected="false">Structures</button>
-      <button data-labtab="route" role="tab" aria-selected="false">Blood Route</button>
+      <button data-labtab="route" role="tab" aria-selected="false" id="labRouteTabBtn">Pathway</button>
+      <button data-labtab="experiment" role="tab" aria-selected="false">Experiment</button>
     </div>
 
     <div id="tab-lesson" class="tab-panel active">
       <div class="surface surface-compact">
-        <div class="eyebrow" id="lessonCount">LESSON 1 OF 6</div>
+        <div class="eyebrow" id="lessonCount">STAGE 1 OF 6</div>
         <h2 class="title-md" id="lessonTitle" style="margin-top:6px"></h2>
         <p class="body-copy" id="lessonText" style="margin-top:8px"></p>
         <div class="callout-key" id="lessonKey"></div>
@@ -456,14 +490,18 @@
             <svg class="ic ic-sm"><use href="#i-play"/></svg>
             <span id="speakLabel">Narrate</span>
           </button>
+          <button class="icon-btn" id="prevSentBtn" aria-label="Previous sentence" title="Previous sentence"><svg class="ic ic-sm"><use href="#i-back"/></svg></button>
+          <button class="icon-btn" id="replaySentBtn" aria-label="Replay sentence" title="Replay sentence"><svg class="ic ic-sm"><use href="#i-refresh"/></svg></button>
+          <button class="icon-btn" id="nextSentBtn" aria-label="Next sentence" title="Next sentence"><svg class="ic ic-sm"><use href="#i-next"/></svg></button>
           <button class="icon-btn" id="stopBtn" aria-label="Stop narration" title="Stop narration">
             <svg class="ic ic-sm"><use href="#i-stop"/></svg>
           </button>
           <div class="narration-info">
             <strong id="narrationStatus">Audio guide ready</strong>
-            <small id="narrationMeta">Android Text-to-Speech</small>
+            <small id="narrationMeta">Sentence narration engine</small>
           </div>
         </div>
+        <p class="meta narration-preview hide" id="narrationSentencePreview"></p>
 
         <div class="btn-row">
           <button class="btn btn-secondary" id="prevLessonBtn"><svg class="ic ic-sm"><use href="#i-back"/></svg> Previous</button>
@@ -471,7 +509,8 @@
         </div>
       </div>
       <div class="btn-row" style="margin-top:10px">
-        <button class="btn btn-ghost btn-sm" data-go="quiz"><svg class="ic ic-sm"><use href="#i-quiz"/></svg> Take Knowledge Check</button>
+        <button class="btn btn-ghost btn-sm" data-go="quiz"><svg class="ic ic-sm"><use href="#i-quiz"/></svg> Knowledge Check</button>
+        <button class="btn btn-ghost btn-sm" id="labReplayTimelineBtn"><svg class="ic ic-sm"><use href="#i-reset"/></svg> Replay Stage</button>
         <button class="btn btn-ghost btn-sm" id="labUpdateBtn"><svg class="ic ic-sm"><use href="#i-refresh"/></svg> <span id="labUpdateLabel">Check Updates</span></button>
       </div>
       <div class="surface surface-compact ns-card" id="nsLabCard" aria-live="polite">
@@ -492,7 +531,7 @@
     <div id="tab-structures" class="tab-panel">
       <div class="chip-row" id="structureTabs"></div>
       <div class="surface surface-compact">
-        <div class="eyebrow">ANATOMICAL INSPECTOR</div>
+        <div class="eyebrow">COMPONENT INSPECTOR</div>
         <h2 class="title-md" id="structureTitle" style="margin-top:6px">All structures</h2>
         <p class="body-copy" id="structureText" style="margin-top:8px"></p>
         <p class="meta" id="structurePartsMeta" style="margin-top:10px"></p>
@@ -500,8 +539,28 @@
     </div>
 
     <div id="tab-route" class="tab-panel">
-      <p class="meta" style="margin-bottom:10px">Tap any step to highlight that chamber or vessel in the 3D model.</p>
+      <p class="meta" id="routeTabHint" style="margin-bottom:10px">Tap any step to focus the 3D viewport on that stage.</p>
       <div class="route-list" id="bloodRouteList"></div>
+    </div>
+
+    <div id="tab-experiment" class="tab-panel">
+      <div class="surface surface-compact">
+        <div class="eyebrow" id="expSimEyebrow">VIRTUAL EXPERIMENT</div>
+        <h2 class="title-md" id="expSimTitle" style="margin-top:4px">Interactive Simulation</h2>
+        <div class="telemetry-grid" id="expTelemetryGrid"></div>
+        <div id="expControls" class="exp-controls"></div>
+        <div id="expTrialBox" class="exp-trial-box hide">
+          <strong id="expTrialPrompt" style="display:block;font-size:0.86rem;margin-bottom:8px"></strong>
+          <div id="expTrialChoices" class="chip-row"></div>
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn btn-primary btn-sm" id="expTrialRunBtn">
+              <svg class="ic ic-sm"><use href="#i-flask"/></svg>
+              <span id="expTrialRunLabel">Run Experiment</span>
+            </button>
+          </div>
+          <div class="quiz-feedback hide" id="expTrialResult" style="margin-top:10px"></div>
+        </div>
+      </div>
     </div>
 
     <p class="attribution-note" id="labAttribution">
@@ -513,6 +572,8 @@
   <section id="page-progress" class="page" aria-label="Progress">
     <div class="eyebrow">MASTERY RECORD</div>
     <h1 class="title-lg" style="margin-top:6px">Your Progress</h1>
+
+    <div class="chip-row" id="progressExpTabs" role="tablist" aria-label="Select subject progress" style="margin-top:12px"></div>
 
     <section class="section">
       <div class="surface" style="display:flex;align-items:center;gap:18px">
@@ -532,11 +593,11 @@
 
     <section class="section">
       <div class="stats-grid">
-        <div class="stat-tile"><strong id="statLessons">0/6</strong><span>Lessons seen</span></div>
+        <div class="stat-tile"><strong id="statLessons">0/6</strong><span>Stages seen</span></div>
         <div class="stat-tile"><strong id="statMastered">0/8</strong><span>Mastered</span></div>
         <div class="stat-tile"><strong id="statBestQuiz">—</strong><span>Best quiz</span></div>
       </div>
-      <p class="meta" style="margin-top:8px">Opening a lesson records activity only. Mastery requires independent evidence across each concept's criteria.</p>
+      <p class="meta" style="margin-top:8px">Opening or exploring a 3D environment records activity only. Mastery requires independent evidence across each concept's criteria.</p>
     </section>
 
     <section class="section">
@@ -549,8 +610,8 @@
 
     <section class="section">
       <div class="section-head">
-        <h2 class="title-md">Human Heart Lessons</h2>
-        <button class="link-action" data-go="quiz">Take quiz <svg class="ic ic-sm"><use href="#i-next"/></svg></button>
+        <h2 class="title-md" id="progressLessonsHeading">Module Stages</h2>
+        <button class="link-action" id="progressTakeQuizBtn">Take quiz <svg class="ic ic-sm"><use href="#i-next"/></svg></button>
       </div>
       <div class="list-group" id="progressChecklist"></div>
     </section>
@@ -569,8 +630,9 @@
       <button class="back-btn" data-back><svg class="ic ic-sm"><use href="#i-back"/></svg> Back</button>
       <span class="meta mono-num" id="quizMetaTop">Question 1 / 6</span>
     </div>
-    <div class="eyebrow">BIOLOGY · ASSESSMENT</div>
-    <h1 class="title-lg" style="margin-top:4px;margin-bottom:14px">Heart Knowledge Check</h1>
+    <div class="chip-row" id="quizExpTabs" role="tablist" aria-label="Select quiz subject"></div>
+    <div class="eyebrow" id="quizEyebrow">BIOLOGY · ASSESSMENT</div>
+    <h1 class="title-lg" id="quizTitle" style="margin-top:4px;margin-bottom:14px">Heart Knowledge Check</h1>
     <div class="quiz-stepper" id="quizStepper" aria-hidden="true"></div>
     <div id="quizArea"></div>
   </section>
@@ -607,8 +669,15 @@
       </div>
     </div>
 
-    <h2 class="settings-group-title">Sound &amp; Narration</h2>
+    <h2 class="settings-group-title">Audio Mixer &amp; Narration</h2>
     <div class="list-group">
+      <div class="setting-row setting-row-stack">
+        <div class="setting-info"><strong>Master volume</strong><small>Scales all sound effects, ambience &amp; music</small></div>
+        <div class="range-wrap">
+          <input type="range" id="rngMasterVol" min="0" max="100" step="5" value="90" aria-label="Master volume">
+          <span class="range-val" id="valMasterVol">90%</span>
+        </div>
+      </div>
       <div class="setting-row">
         <div class="setting-info"><strong>Interface sound effects</strong><small id="sfxStatusNote">Subtle harmonic cues; ducks during voice</small></div>
         <button class="switch" role="switch" id="swSfx" aria-checked="true" aria-label="Interface sound effects"></button>
@@ -623,13 +692,41 @@
           <span class="range-val" id="valSfxVol">55%</span>
         </div>
       </div>
+      <div class="setting-row">
+        <div class="setting-info"><strong>3D Scene ambience</strong><small>Subject-specific acoustic backdrop in Lab</small></div>
+        <button class="switch" role="switch" id="swAmbience" aria-checked="true" aria-label="Scene ambience"></button>
+      </div>
+      <div class="setting-row setting-row-stack">
+        <div class="setting-info"><strong>Ambience volume</strong></div>
+        <div class="range-wrap">
+          <input type="range" id="rngAmbienceVol" min="0" max="100" step="5" value="35" aria-label="Ambience volume">
+          <span class="range-val" id="valAmbienceVol">35%</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info"><strong>Ambient focus music</strong><small>Subtle tonal pad underneath narration</small></div>
+        <button class="switch" role="switch" id="swMusic" aria-checked="false" aria-label="Ambient focus music"></button>
+      </div>
+      <div class="setting-row setting-row-stack">
+        <div class="setting-info"><strong>Music volume</strong></div>
+        <div class="range-wrap">
+          <input type="range" id="rngMusicVol" min="0" max="100" step="5" value="25" aria-label="Music volume">
+          <span class="range-val" id="valMusicVol">25%</span>
+        </div>
+      </div>
+      <div class="setting-row setting-row-stack">
+        <div class="setting-info"><strong>Narration voice</strong><small>Offline TTS voices reported by device</small></div>
+        <select class="exp-select" id="selVoice" aria-label="Narration voice">
+          <option value="">System default voice</option>
+        </select>
+      </div>
       <div class="setting-row setting-row-stack">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <div class="setting-info"><strong>Narration speed</strong><small>Applied to Android Text-to-Speech</small></div>
           <button class="btn btn-ghost btn-sm" id="testVoiceBtn">Test voice</button>
         </div>
         <div class="range-wrap">
-          <input type="range" id="rngVoiceRate" min="70" max="130" step="5" value="95" aria-label="Narration speed">
+          <input type="range" id="rngVoiceRate" min="70" max="135" step="5" value="95" aria-label="Narration speed">
           <span class="range-val" id="valVoiceRate">0.95×</span>
         </div>
       </div>
@@ -654,14 +751,23 @@
       </div>
     </div>
 
-    <h2 class="settings-group-title">Motion, Lab &amp; VR</h2>
+    <h2 class="settings-group-title">Motion, Graphics &amp; VR</h2>
     <div class="list-group">
       <div class="setting-row">
         <div class="setting-info"><strong>Reduced motion</strong><small id="motionDeviceNote">Simplifies transitions across the app</small></div>
         <button class="switch" role="switch" id="swMotion" aria-checked="false" aria-label="Reduced motion"></button>
       </div>
       <div class="setting-row">
-        <div class="setting-info"><strong>Lab studio backdrop</strong><small>3D scene environment lighting</small></div>
+        <div class="setting-info"><strong>3D rendering quality</strong><small id="qualityDeviceNote">Scales pixel ratio &amp; shader load for Android GPU</small></div>
+        <div class="seg-mini" id="setQualityCtrl">
+          <button data-val="auto">Auto</button>
+          <button data-val="mobile">Mobile</button>
+          <button data-val="balanced">Bal</button>
+          <button data-val="high">High</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info"><strong>Lab studio backdrop</strong><small>3D scene environment lighting (where supported)</small></div>
         <div class="seg-mini" id="setBackdropCtrl">
           <button data-val="light">Clinical</button>
           <button data-val="slate">Slate</button>
@@ -679,7 +785,7 @@
         <button class="switch" role="switch" id="swVrNarrate" aria-checked="true" aria-label="Auto-narrate in VR"></button>
       </div>
       <div class="setting-row">
-        <div class="setting-info"><strong>Auto-start cardiac beat</strong><small>Animate contraction when Lab opens</small></div>
+        <div class="setting-info"><strong>Auto-start cardiac beat</strong><small>Animate contraction when Heart Lab opens</small></div>
         <button class="switch" role="switch" id="swDefaultBeat" aria-checked="true" aria-label="Auto-start cardiac beat"></button>
       </div>
     </div>
@@ -699,17 +805,17 @@
         <div class="list-row-end"><svg class="ic ic-sm"><use href="#i-next"/></svg></div>
       </button>
       <button class="list-row" id="settingsResetBtn">
-        <div class="list-row-main"><strong style="color:var(--arterial)">Reset learning progress</strong><small>Clears completed lessons and quiz history</small></div>
+        <div class="list-row-main"><strong style="color:var(--arterial)">Reset learning progress</strong><small>Clears completed stages and quiz history</small></div>
         <div class="list-row-end"><svg class="ic ic-sm"><use href="#i-next"/></svg></div>
       </button>
     </div>
 
     <h2 class="settings-group-title">About &amp; Device Status</h2>
     <div class="surface surface-compact">
-      <strong id="aboutVersion">VEXEDUS v1.3</strong>
+      <strong id="aboutVersion">VEXEDUS v1.5</strong>
       <p class="meta" id="aboutCapabilities" style="margin-top:6px">Checking device capabilities…</p>
       <hr class="hairline">
-      <p class="meta">Anatomy asset: BodyParts3D, © The Database Center for Life Science (CC BY 4.0). 3D runtime: Three.js (MIT License). Offline-first — no account or cloud sync required.</p>
+      <p class="meta">Anatomy asset: BodyParts3D, © The Database Center for Life Science (CC BY 4.0). Physics &amp; Chemistry models: procedural PBR/GLSL educational simulations. 3D runtime: Three.js (MIT License).</p>
     </div>
   </section>
 </div>
@@ -807,10 +913,23 @@
 <script src="three.min.js"></script>
 <script src="GLTFLoader.js"></script>
 <script src="sound.js"></script>
+<script src="audio/narration-manager.js"></script>
+<script src="engine/lesson-validator.js"></script>
+<script src="engine/asset-manager.js"></script>
+<script src="engine/camera-controller.js"></script>
+<script src="engine/interaction-manager.js"></script>
+<script src="engine/timeline-engine.js"></script>
+<script src="engine/simulation-manager.js"></script>
+<script src="engine/experience-runtime.js"></script>
+<script src="experiences/heart-experience.js"></script>
+<script src="experiences/blackhole-experience.js"></script>
+<script src="experiences/chemistry-experience.js"></script>
 <script src="neurosync/persistence.js"></script>
 <script src="neurosync/governance.js"></script>
 <script src="neurosync/learner-model.js"></script>
 <script src="neurosync/knowledge-heart.js"></script>
+<script src="neurosync/knowledge-physics.js"></script>
+<script src="neurosync/knowledge-chemistry.js"></script>
 <script src="neurosync/engine.js"></script>
 <script src="app.js"></script>
 </body>

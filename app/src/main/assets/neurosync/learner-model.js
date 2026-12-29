@@ -283,6 +283,7 @@
       case "lesson.opened":
       case "structure.inspected":
       case "blood-route.step-explored":
+      case "simulation.explored":
       case "vr.session-entered":
       case "vr.session-completed":
         if (!comp.introducedAt) comp.introducedAt = ts;
@@ -308,12 +309,14 @@
       case "assessment.submitted":
       case "assessment.corrected":
       case "identification.submitted":
+      case "prediction.submitted":
+      case "experiment.completed":
       case "reasoning.submitted":
       case "revision.completed": {
         if (!comp.introducedAt) comp.introducedAt = ts;
         const dimName = DIMENSIONS.includes(out.dimension)
           ? out.dimension
-          : (event.type === "identification.submitted" ? "practical" : event.type === "reasoning.submitted" ? "reasoning" : event.type === "revision.completed" ? "retention" : "recall");
+          : (event.type === "identification.submitted" ? "practical" : event.type === "prediction.submitted" || event.type === "experiment.completed" ? "application" : event.type === "reasoning.submitted" ? "reasoning" : event.type === "revision.completed" ? "retention" : "recall");
         const dim = comp.dimensions[dimName];
         const isCorrect = !!out.correct;
         const independent = out.isIndependent !== false && !out.hintUsed;

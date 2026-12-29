@@ -37,6 +37,7 @@
     const opts = options || {};
     const knowledge = opts.knowledge || DefaultKnowledge;
     const storage = opts.storage || Persistence.createLocalStorageAdapter();
+    const storageKey = opts.storageKey || STORAGE_KEY;
     const learnerId = opts.learnerId || "local-learner";
     const activeRole = opts.role || "learner";
     const clockFn = typeof opts.now === "function" ? opts.now : () => Date.now();
@@ -46,7 +47,7 @@
     LearnerModel.refreshAll(state, knowledge, clockFn());
 
     function loadState() {
-      const raw = storage.get(STORAGE_KEY);
+      const raw = storage.get(storageKey);
       if (!raw) return LearnerModel.createInitialState(learnerId, knowledge);
       try {
         const parsed = JSON.parse(raw);
@@ -57,7 +58,7 @@
     }
 
     function persist() {
-      storage.set(STORAGE_KEY, JSON.stringify(state));
+      storage.set(storageKey, JSON.stringify(state));
     }
 
     function emit(change) {
@@ -99,7 +100,8 @@
         confidence
       };
 
-      if (item.format === "mcq" || item.format === "scenario" || item.format === "reasoning") {
+      if (item.format === "mcq" || item.format === "scenario" || item.format === "reasoning" || item.format === "prediction") {
+        if (item.format === "prediction") eventType = "prediction.submitted";
         const selected = Number(response);
         const correct = selected === item.answer;
         const miscId = !correct && item.distractorMisconceptions && item.distractorMisconceptions[selected]
@@ -542,7 +544,7 @@
       }
 
       // Pass 6: All targeted concepts mastered — offer transfer challenge
-      const challengeCid = focusConceptId || "heart.double-circulation";
+      const challengeCid = focusConceptId || (seq.includes("heart.double-circulation") ? "heart.double-circulation" : seq[seq.length - 1]);
       const cDef = knowledge.getConcept(challengeCid) || knowledge.getConcept(seq[seq.length - 1]);
       return {
         action: "challenge-transfer",
@@ -552,7 +554,7 @@
         experienceFormat: "quiz",
         itemId: (selectItemForAction(cDef.id, "challenge-transfer") || {}).id || null,
         lessonIndex: cDef.lessonIndex,
-        reason: "Core mastery criteria met across evaluated heart concepts. Try a transfer scenario to reach Advanced stage.",
+        reason: "Core mastery criteria met across evaluated concepts. Try a transfer scenario to reach Advanced stage.",
         evidenceSummary: { stage: LearnerModel.ensureCompetency(state, cDef.id).stage },
         decidedAt: nowMs
       };
@@ -565,6 +567,12 @@
       const instruction = knowledge.getInstruction(dec.conceptId, dec.strategy);
       const item = dec.itemId ? knowledge.getItem(dec.itemId) : null;
       const nowMs = clockFn();
+      const defaultDirectives = {
+        lessonIndex: def ? def.lessonIndex : 0,
+        meshes: def && def.meshes ? def.meshes : [],
+        cutaway: dec.conceptId === "heart.chambers" || dec.conceptId === "heart.valves" || dec.conceptId === "heart.cardiac-cycle",
+        showFlow: dec.conceptId === "heart.pulmonary-circuit" || dec.conceptId === "heart.systemic-circuit" || dec.conceptId === "heart.double-circulation"
+      };
       const intervention = {
         id: "int_" + nowMs.toString(36) + "_" + Math.floor(Math.random() * 0xffff).toString(36),
         action: dec.action,
@@ -573,12 +581,7 @@
         misconceptionId: dec.misconceptionId || null,
         strategy: instruction ? instruction.strategy : dec.strategy,
         explanationText: instruction ? instruction.text : (def ? def.summary : ""),
-        experienceDirectives: {
-          lessonIndex: def ? def.lessonIndex : 0,
-          meshes: def ? def.meshes : [],
-          cutaway: dec.conceptId === "heart.chambers" || dec.conceptId === "heart.valves" || dec.conceptId === "heart.cardiac-cycle",
-          showFlow: dec.conceptId === "heart.pulmonary-circuit" || dec.conceptId === "heart.systemic-circuit" || dec.conceptId === "heart.double-circulation"
-        },
+        experienceDirectives: Object.assign(defaultDirectives, def && def.directives ? def.directives : {}),
         followUpItemId: item ? item.id : null,
         reason: dec.reason,
         createdAt: nowMs,
@@ -726,7 +729,7 @@
         return { ok: false, error: "Role lacks delete:own-data permission" };
       }
       state = LearnerModel.createInitialState(learnerId, knowledge);
-      storage.remove(STORAGE_KEY);
+      storage.remove(storageKey);
       emit({ kind: "reset" });
       return { ok: true };
     }
