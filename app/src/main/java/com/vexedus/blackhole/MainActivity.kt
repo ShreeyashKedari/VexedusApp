@@ -26,7 +26,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
     private var ttsReady = false
     private var tracking = false
     private val rotationMatrix = FloatArray(9)
-    private val orientation = FloatArray(3)
+    private val orientationQuaternion = FloatArray(4)
     private val assetLoader by lazy {
         WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -99,13 +99,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
 
     override fun onSensorChanged(event: SensorEvent) {
         if (!tracking || event.sensor.type != Sensor.TYPE_ROTATION_VECTOR) return
-        SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
-        SensorManager.getOrientation(rotationMatrix, orientation)
-        val yaw = orientation[0].toDouble()
-        val pitch = orientation[1].toDouble()
-        val roll = orientation[2].toDouble()
+        SensorManager.getQuaternionFromVector(orientationQuaternion, event.values)
+        val w = orientationQuaternion[0].toDouble()
+        val x = orientationQuaternion[1].toDouble()
+        val y = orientationQuaternion[2].toDouble()
+        val z = orientationQuaternion[3].toDouble()
         runOnUiThread {
-            if (::web.isInitialized) web.evaluateJavascript("if(window.onHeadPose)window.onHeadPose($yaw,$pitch,$roll);", null)
+            if (::web.isInitialized) web.evaluateJavascript("if(window.onHeadPose)window.onHeadPose($w,$x,$y,$z);", null)
         }
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
