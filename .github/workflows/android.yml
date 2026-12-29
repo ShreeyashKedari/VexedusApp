@@ -1,4 +1,5 @@
 name: Build VEXEDUS Android APK
+# VR, head-tracking, and content-update build
 on:
   workflow_dispatch:
   push:
