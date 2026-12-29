@@ -11,6 +11,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -76,6 +77,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
             if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) tts?.setLanguage(Locale.getDefault())
             tts?.setSpeechRate(0.91f)
             tts?.setPitch(1.0f)
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
+                    override fun onDone(utteranceId: String?) {
+                        runOnUiThread { if (::web.isInitialized) web.evaluateJavascript("if(window.onSpeechDone)window.onSpeechDone();", null) }
+                    }
+                    override fun onError(utteranceId: String?) {}
+                    override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                        if (utteranceId == "vexedus-lesson") {
+                            runOnUiThread {
+                                if (::web.isInitialized) web.evaluateJavascript("if(window.onSpeechRange)window.onSpeechRange($start,$end);", null)
+                            }
+                        }
+                    }
+                })
+            }
         }
     }
 
