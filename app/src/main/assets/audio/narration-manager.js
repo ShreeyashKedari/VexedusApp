@@ -1,11 +1,12 @@
 /* ==========================================================================
-   VEXEDUS Provider-Independent Narration & Subtitle Synchronization Manager
-   Supports:
-     1. Android native Text-to-Speech (via window.Vexedus bridge)
-     2. Web Speech API (window.speechSynthesis)
-     3. Timed silent caption fallback when TTS is absent or muted
-   Features sentence-level queueing, pause/resume, sentence replay/step,
-   speed adjustment, voice choice, and VR subtitle sync.
+   VEXEDUS Bilingual Narration & Subtitle Synchronization Manager (v2.0)
+   Supports English ("en") & Hindi ("hi") across:
+     1. Optional local pre-generated audio clips (when supplied via clipResolver)
+     2. Android native Text-to-Speech (with explicit hi-IN / en-* locale routing)
+     3. Web Speech API (window.speechSynthesis with en-* / hi-IN voice selection)
+     4. Graceful synchronized timed caption fallback when TTS is unavailable
+   Note: Kokoro-82M is not bundled inside the offline APK; Hindi & English
+   rely cleanly on Android TTS / Web SpeechSynthesis / synced captions.
    ========================================================================== */
 (function (root, factory) {
   if (typeof module !== "undefined" && module.exports) {
@@ -19,21 +20,30 @@
   function splitSentences(text) {
     const clean = String(text || "").trim();
     if (!clean) return [];
-    const parts = clean.match(/[^.!?]+(?:[.!?]+|$)/g) || [clean];
+    // Support English (.!?) and Devanagari Hindi (। ॥) sentence boundaries
+    const parts = clean.match(/[^.!?।॥]+(?:[.!?।॥]+|$)/g) || [clean];
     return parts.map((s) => s.trim()).filter(Boolean);
+  }
+
+  function normalizeLang(lang) {
+    return String(lang || "").toLowerCase().startsWith("hi") ? "hi" : "en";
   }
 
   function createManager(options) {
     const opts = options || {};
     const getBridge = typeof opts.getBridge === "function" ? opts.getBridge : () => (global.Vexedus || null);
     const getAudio = typeof opts.getAudio === "function" ? opts.getAudio : () => (global.VexedusAudio || null);
+    const resolveClipUrl = typeof opts.resolveClipUrl === "function" ? opts.resolveClipUrl : null;
 
     let sentences = [];
     let index = 0;
     let status = "idle"; // "idle" | "playing" | "paused"
-    let rate = 0.95;
+    let language = normalizeLang(opts.language || "en"); // "en" | "hi"
+    let rate = 1.0;
     let volume = 1.0;
     let selectedVoice = "";
+    let providerMode = "idle";
+    let activeClipEl = null;
     let fallbackTimer = 0;
     let wordTimer = 0;
     let currentWords = [];
@@ -45,6 +55,15 @@
     function clearTimers() {
       if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = 0; }
       if (wordTimer) { clearInterval(wordTimer); wordTimer = 0; }
+      if (activeClipEl) {
+        try {
+          activeClipEl.pause();
+          activeClipEl.onended = null;
+          activeClipEl.onerror = null;
+          activeClipEl.src = "";
+        } catch (_e) {}
+        activeClipEl = null;
+      }
     }
 
     function emitState(msg) {
@@ -54,6 +73,8 @@
       }
       onStateCb({
         status,
+        language,
+        provider: providerMode,
         sentenceIndex: index,
         totalSentences: sentences.length,
         currentSentence: sentences[index] || "",
@@ -69,11 +90,11 @@
       currentWords = sentenceText.split(/\s+/).filter(Boolean);
       wordCursor = 0;
       if (currentWords.length === 0) return;
-      const msPerWord = Math.max(180, Math.round(330 / Math.max(0.65, rate)));
+      const msPerWord = Math.max(170, Math.round(335 / Math.max(0.65, rate)));
       const emitWindow = () => {
         const end = Math.min(currentWords.length, wordCursor + 1);
-        const slice = currentWords.slice(Math.max(0, end - 6), end).join(" ");
-        onCaptionCb({ text: slice, fullSentence: sentenceText, sentenceIndex: index, total: sentences.length, active: true });
+        const slice = currentWords.slice(Math.max(0, end - 7), end).join(" ");
+        onCaptionCb({ text: slice, fullSentence: sentenceText, sentenceIndex: index, total: sentences.length, language, active: true });
         wordCursor++;
         if (wordCursor >= currentWords.length) {
           clearInterval(wordTimer);
@@ -84,39 +105,46 @@
       wordTimer = setInterval(emitWindow, msPerWord);
     }
 
-    function speakCurrentSentence() {
-      if (index < 0 || index >= sentences.length) {
-        status = "idle";
-        clearTimers();
-        onCaptionCb({ text: "", active: false });
-        emitState("Completed");
-        return;
+    function pickWebVoice(lang) {
+      if (!global.speechSynthesis || typeof global.speechSynthesis.getVoices !== "function") return null;
+      const all = global.speechSynthesis.getVoices() || [];
+      if (selectedVoice) {
+        const forced = all.find((v) => v.name === selectedVoice && normalizeLang(v.lang) === lang);
+        if (forced) return forced;
       }
+      if (lang === "hi") {
+        return all.find((v) => /^hi[-_]?in/i.test(v.lang)) || all.find((v) => String(v.lang || "").toLowerCase().startsWith("hi")) || null;
+      }
+      return all.find((v) => /^en[-_]?in/i.test(v.lang)) || all.find((v) => /^en[-_]?(gb|us)/i.test(v.lang)) || all.find((v) => String(v.lang || "").toLowerCase().startsWith("en")) || null;
+    }
 
-      const token = ++activeToken;
-      const text = sentences[index];
-      status = "playing";
-      emitState("Speaking sentence " + (index + 1) + " of " + sentences.length);
-      startWordFallback(text);
-
+    function speakWithTtsFallback(text, token) {
+      const langTag = language === "hi" ? "hi-IN" : "en-GB";
       const b = getBridge();
       if (b && typeof b.speak === "function") {
+        providerMode = "android-tts";
         if (typeof b.setSpeechRate === "function") b.setSpeechRate(rate);
         if (typeof b.setNarrationVolume === "function") b.setNarrationVolume(volume);
-        b.speak(text);
+        if (typeof b.speakInLanguage === "function") {
+          b.speakInLanguage(text, langTag);
+        } else {
+          if (typeof b.setSpeechLanguage === "function") b.setSpeechLanguage(langTag);
+          b.speak(text);
+        }
         return;
       }
 
       if (global.speechSynthesis && typeof global.SpeechSynthesisUtterance === "function") {
         try {
+          providerMode = "web-speech";
           global.speechSynthesis.cancel();
           const u = new global.SpeechSynthesisUtterance(text);
+          u.lang = langTag;
           u.rate = rate;
+          u.pitch = language === "hi" ? 1.02 : 1.0;
           u.volume = volume;
-          if (selectedVoice && typeof global.speechSynthesis.getVoices === "function") {
-            const match = global.speechSynthesis.getVoices().find((v) => v.name === selectedVoice);
-            if (match) u.voice = match;
-          }
+          const match = pickWebVoice(language);
+          if (match) u.voice = match;
           u.onend = () => {
             if (token !== activeToken || status !== "playing") return;
             advanceSentence();
@@ -128,14 +156,70 @@
           global.speechSynthesis.speak(u);
           return;
         } catch (_e) {
-          // fall through to silent timed captions
+          // Fall through cleanly to synchronized timed captions
         }
       }
 
       scheduleSilentAdvance(text, token);
     }
 
+    function speakCurrentSentence() {
+      if (index < 0 || index >= sentences.length) {
+        status = "idle";
+        clearTimers();
+        onCaptionCb({ text: "", active: false, language });
+        emitState(language === "hi" ? "पूर्ण हुआ" : "Completed");
+        return;
+      }
+
+      const token = ++activeToken;
+      const text = sentences[index];
+      status = "playing";
+      const statusLabel = language === "hi"
+        ? "वाक्य " + (index + 1) + " / " + sentences.length
+        : "Speaking sentence " + (index + 1) + " of " + sentences.length;
+      emitState(statusLabel);
+      startWordFallback(text);
+
+      // Provider 1: Optional pre-generated local audio file (only if available & playable)
+      if (resolveClipUrl && typeof global.Audio === "function") {
+        const clipUrl = resolveClipUrl({ sentence: text, index, language });
+        if (clipUrl) {
+          try {
+            const audioEl = new global.Audio(clipUrl);
+            audioEl.volume = volume;
+            audioEl.playbackRate = rate;
+            activeClipEl = audioEl;
+            providerMode = "audio-clip";
+            audioEl.onended = () => {
+              if (token !== activeToken || status !== "playing") return;
+              advanceSentence();
+            };
+            audioEl.onerror = () => {
+              if (token !== activeToken || status !== "playing") return;
+              activeClipEl = null;
+              speakWithTtsFallback(text, token);
+            };
+            const playPromise = audioEl.play();
+            if (playPromise && typeof playPromise.catch === "function") {
+              playPromise.catch(() => {
+                if (token !== activeToken || status !== "playing") return;
+                activeClipEl = null;
+                speakWithTtsFallback(text, token);
+              });
+            }
+            return;
+          } catch (_e) {
+            activeClipEl = null;
+          }
+        }
+      }
+
+      speakWithTtsFallback(text, token);
+    }
+
     function scheduleSilentAdvance(text, token) {
+      providerMode = "timed-captions";
       const words = text.split(/\s+/).length;
       const durationMs = Math.max(1800, Math.round((words * 340) / Math.max(0.65, rate)));
       fallbackTimer = setTimeout(() => {
@@ -152,8 +236,8 @@
       } else {
         status = "idle";
         index = 0;
-        onCaptionCb({ text: "", active: false });
-        emitState("Audio guide ready");
+        onCaptionCb({ text: "", active: false, language });
+        emitState(language === "hi" ? "ऑडियो गाइड तैयार" : "Audio guide ready");
       }
     }
 
@@ -161,7 +245,7 @@
       stop(true);
       sentences = splitSentences(scriptText);
       index = Math.max(0, Math.min(sentences.length - 1, Number(startAt) || 0));
-      emitState("Audio guide ready");
+      emitState(language === "hi" ? "ऑडियो गाइड तैयार" : "Audio guide ready");
       return sentences.length;
     }
 
@@ -181,7 +265,7 @@
       const b = getBridge();
       if (b && typeof b.stop === "function") b.stop();
       if (global.speechSynthesis) global.speechSynthesis.cancel();
-      emitState("Paused at sentence " + (index + 1) + "/" + sentences.length);
+      emitState((language === "hi" ? "विराम: वाक्य " : "Paused at sentence ") + (index + 1) + "/" + sentences.length);
     }
 
     function resume() {
@@ -198,8 +282,8 @@
       const b = getBridge();
       if (b && typeof b.stop === "function") b.stop();
       if (global.speechSynthesis) global.speechSynthesis.cancel();
-      onCaptionCb({ text: "", active: false });
-      if (!silent) emitState("Audio guide ready");
+      onCaptionCb({ text: "", active: false, language });
+      if (!silent) emitState(language === "hi" ? "ऑडियो गाइड तैयार" : "Audio guide ready");
     }
 
     function replaySentence() {
@@ -212,8 +296,8 @@
       index = Math.min(sentences.length - 1, index + 1);
       if (status === "playing") speakCurrentSentence();
       else {
-        onCaptionCb({ text: sentences[index], fullSentence: sentences[index], sentenceIndex: index, total: sentences.length, active: true });
-        emitState("Sentence " + (index + 1) + " of " + sentences.length);
+        onCaptionCb({ text: sentences[index], fullSentence: sentences[index], sentenceIndex: index, total: sentences.length, language, active: true });
+        emitState((language === "hi" ? "वाक्य " : "Sentence ") + (index + 1) + " / " + sentences.length);
       }
     }
 
@@ -222,13 +306,13 @@
       index = Math.max(0, index - 1);
       if (status === "playing") speakCurrentSentence();
       else {
-        onCaptionCb({ text: sentences[index], fullSentence: sentences[index], sentenceIndex: index, total: sentences.length, active: true });
-        emitState("Sentence " + (index + 1) + " of " + sentences.length);
+        onCaptionCb({ text: sentences[index], fullSentence: sentences[index], sentenceIndex: index, total: sentences.length, language, active: true });
+        emitState((language === "hi" ? "वाक्य " : "Sentence ") + (index + 1) + " / " + sentences.length);
       }
     }
 
     function setSpeed(r) {
-      rate = Math.max(0.65, Math.min(1.5, Number(r) || 0.95));
+      rate = Math.max(0.65, Math.min(1.5, Number(r) || 1.0));
       const b = getBridge();
       if (b && typeof b.setSpeechRate === "function") b.setSpeechRate(rate);
       emitState();
@@ -238,24 +322,46 @@
       volume = Math.max(0, Math.min(1, Number(v) || 1));
       const b = getBridge();
       if (b && typeof b.setNarrationVolume === "function") b.setNarrationVolume(volume);
+      if (activeClipEl) activeClipEl.volume = volume;
       emitState();
     }
 
-    function getAvailableVoices() {
+    function setLanguage(nextLang) {
+      const target = normalizeLang(nextLang);
+      language = target;
+      const b = getBridge();
+      if (b && typeof b.setSpeechLanguage === "function") {
+        b.setSpeechLanguage(target === "hi" ? "hi-IN" : "en-GB");
+      }
+      emitState(target === "hi" ? "हिन्दी वर्णन सक्रिय" : "English narration active");
+    }
+
+    function getAvailableVoices(filterLang) {
+      const matchLang = filterLang ? normalizeLang(filterLang) : null;
       const b = getBridge();
       if (b && typeof b.getVoices === "function") {
         try {
           const parsed = JSON.parse(b.getVoices());
-          if (Array.isArray(parsed)) return parsed;
+          if (Array.isArray(parsed)) {
+            return matchLang ? parsed.filter((v) => normalizeLang(v.language || v.locale) === matchLang) : parsed;
+          }
         } catch (_e) {}
       }
       if (global.speechSynthesis && typeof global.speechSynthesis.getVoices === "function") {
         return global.speechSynthesis.getVoices()
-          .filter((v) => String(v.lang || "").startsWith("en"))
-          .slice(0, 12)
-          .map((v) => ({ name: v.name, locale: v.lang, quality: 300 }));
+          .filter((v) => {
+            const l = normalizeLang(v.lang);
+            const isSupported = /^en|^hi/i.test(String(v.lang || ""));
+            return isSupported && (!matchLang || l === matchLang);
+          })
+          .slice(0, 24)
+          .map((v) => ({ name: v.name, locale: v.lang, language: normalizeLang(v.lang), quality: 300 }));
       }
       return [];
+    }
+
+    function hasHindiVoice() {
+      return getAvailableVoices("hi").length > 0;
     }
 
     function setVoice(name) {
@@ -266,14 +372,13 @@
       }
     }
 
-    // Native Android utterance progress hooks
     function handleNativeRange(start, end) {
       if (status !== "playing") return;
       const text = sentences[index] || "";
       if (!text) return;
       if (wordTimer) { clearInterval(wordTimer); wordTimer = 0; }
       const words = text.slice(0, end).trim().split(/\s+/).filter(Boolean);
-      onCaptionCb({ text: words.slice(-6).join(" "), fullSentence: text, sentenceIndex: index, total: sentences.length, active: true });
+      onCaptionCb({ text: words.slice(-7).join(" "), fullSentence: text, sentenceIndex: index, total: sentences.length, language, active: true });
     }
 
     function handleNativeDone(interrupted) {
@@ -293,7 +398,10 @@
       prevSentence,
       setSpeed,
       setVolume,
+      setLanguage,
+      getLanguage() { return language; },
       getAvailableVoices,
+      hasHindiVoice,
       setVoice,
       handleNativeRange,
       handleNativeDone,
@@ -302,7 +410,7 @@
         if (cbs && typeof cbs.onCaption === "function") onCaptionCb = cbs.onCaption;
       },
       getState() {
-        return { status, sentenceIndex: index, totalSentences: sentences.length, currentSentence: sentences[index] || "", rate, volume, voice: selectedVoice };
+        return { status, language, provider: providerMode, sentenceIndex: index, totalSentences: sentences.length, currentSentence: sentences[index] || "", rate, volume, voice: selectedVoice };
       }
     };
   }

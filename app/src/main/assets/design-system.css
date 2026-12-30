@@ -1702,4 +1702,57 @@ body.vr-active .lab-live-caption { display: none !important; }
   border-top: 1px solid var(--border);
 }
 
+/* Bilingual EN/HI Toggle, Narration Presets & Strategic Map Panel */
+.lang-pill {
+  min-width: 44px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--accent);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.lang-pill[data-lang="hi"] {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.narration-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.strategic-map-card {
+  margin: 10px 0 12px;
+  padding: 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+}
+.strategic-map-card svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: var(--r-xs);
+  background: #0d1a26;
+}
+.strategic-map-cap {
+  font-size: 0.74rem;
+  color: var(--ink-2);
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
+
 

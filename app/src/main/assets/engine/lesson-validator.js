@@ -17,7 +17,8 @@
     "anatomical-mesh-simplified-dynamics",
     "validated-math-visual-approximation",
     "simplified-educational-simulation",
-    "conceptual-visualization"
+    "conceptual-visualization",
+    "historical-procedural-reconstruction"
   ]);
 
   function validateExperience(def) {

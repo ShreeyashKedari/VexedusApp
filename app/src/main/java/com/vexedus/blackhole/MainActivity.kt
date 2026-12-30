@@ -53,6 +53,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
     private var hapticsEnabled = true
     private var speechRate = 0.94f
     private var narrationVolume = 1.0f
+    private var currentSpeechLang = "en"
     private var audioFocusRequest: AudioFocusRequest? = null
     private var lightSystemChrome = false
     private var backCallback: OnBackInvokedCallback? = null
@@ -364,13 +365,50 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
     }
 
     inner class VexedusBridge {
+        private fun resolveLocale(langTag: String): Locale {
+            return when {
+                langTag.startsWith("hi", ignoreCase = true) -> Locale("hi", "IN")
+                langTag.startsWith("en-IN", ignoreCase = true) -> Locale("en", "IN")
+                langTag.startsWith("en-US", ignoreCase = true) -> Locale.US
+                else -> Locale.UK
+            }
+        }
+
+        private fun applyTtsLocale(langTag: String): Boolean {
+            if (!ttsReady || tts == null) return false
+            val targetLocale = resolveLocale(langTag)
+            currentSpeechLang = targetLocale.language
+            val rc = tts?.setLanguage(targetLocale) ?: TextToSpeech.LANG_NOT_SUPPORTED
+            return rc != TextToSpeech.LANG_MISSING_DATA && rc != TextToSpeech.LANG_NOT_SUPPORTED
+        }
+
+        @JavascriptInterface
+        fun setSpeechLanguage(langTag: String): Boolean {
+            val targetLocale = resolveLocale(langTag)
+            val avail = if (ttsReady && tts != null) {
+                try { tts?.isLanguageAvailable(targetLocale) ?: TextToSpeech.LANG_NOT_SUPPORTED } catch (_: Exception) { TextToSpeech.LANG_NOT_SUPPORTED }
+            } else {
+                TextToSpeech.LANG_NOT_SUPPORTED
+            }
+            runOnUiThread { applyTtsLocale(langTag) }
+            return avail != TextToSpeech.LANG_MISSING_DATA && avail != TextToSpeech.LANG_NOT_SUPPORTED
+        }
+
         @JavascriptInterface
         fun speak(text: String) {
+            speakInLanguage(text, currentSpeechLang)
+        }
+
+        @JavascriptInterface
+        fun speakInLanguage(text: String, langTag: String) {
             val safe = text.take(4000)
             runOnUiThread {
                 if (!ttsReady || tts == null) {
                     notifyJs("if(window.onSpeechError)window.onSpeechError('Speech engine unavailable');")
                     return@runOnUiThread
+                }
+                if (langTag.isNotBlank() && !langTag.equals(currentSpeechLang, ignoreCase = true)) {
+                    applyTtsLocale(langTag)
                 }
                 requestNarrationFocus()
                 tts?.setSpeechRate(speechRate)
@@ -410,13 +448,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
             if (ttsReady && tts != null) {
                 try {
                     val voices = tts?.voices ?: emptySet()
-                    voices.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
-                        .sortedBy { it.name }
-                        .take(12)
+                    voices.filter { (it.locale.language == "en" || it.locale.language == "hi") && !it.isNetworkConnectionRequired }
+                        .sortedWith(compareBy({ it.locale.language }, { it.name }))
+                        .take(24)
                         .forEach { v ->
                             arr.put(JSONObject().apply {
                                 put("name", v.name)
                                 put("locale", v.locale.toLanguageTag())
+                                put("language", v.locale.language)
                                 put("quality", v.quality)
                             })
                         }
@@ -434,6 +473,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
                 val match = tts?.voices?.firstOrNull { it.name == voiceName }
                 if (match != null) {
                     tts?.voice = match
+                    currentSpeechLang = match.locale.language
                     true
                 } else {
                     false
@@ -505,6 +545,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
             } catch (_: Exception) {
                 false
             }
+            val hasHindiTts = if (ttsReady && tts != null) {
+                try {
+                    val rc = tts?.isLanguageAvailable(Locale("hi", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                    rc != TextToSpeech.LANG_MISSING_DATA && rc != TextToSpeech.LANG_NOT_SUPPORTED
+                } catch (_: Exception) {
+                    false
+                }
+            } else {
+                false
+            }
             val json = JSONObject().apply {
                 put("reducedMotion", isReducedMotionEnabled())
                 put("systemHaptics", isSystemHapticsEnabled())
@@ -512,6 +562,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
                 put("ringerNormal", isRingerNormal())
                 put("hasRotationSensor", rotationSensor != null)
                 put("ttsReady", ttsReady)
+                put("hasHindiTts", hasHindiTts)
                 put("lowRamDevice", lowRam)
                 put("sdkInt", Build.VERSION.SDK_INT)
                 put("versionName", pkg?.versionName ?: "1.5")

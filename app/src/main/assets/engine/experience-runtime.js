@@ -1,13 +1,13 @@
 /* ==========================================================================
-   VEXEDUS Universal Immersive Experience Runtime (v1.5)
+   VEXEDUS Universal Immersive Experience Runtime (v2.0)
    Coordinates:
      - SceneManager (mount/unmount experiences + full GPU disposal)
-     - Quality Tiers (mobile | balanced | high -> pixelRatio, geometry density)
-     - CameraController (orbit, zoom, pan, focus, guided poses, VR rig)
+     - Adaptive Quality Tiers (low | medium | high | ultra, plus legacy aliases)
+     - CameraController (orbit, zoom, pan, focus, tours, free-fly, reset, VR rig)
      - InteractionManager (Raycaster picking, highlight, isolate, cutaway, explode)
-     - TimelineEngine (Play/Pause/Replay/Speed)
+     - TimelineEngine (Play/Pause/Replay/Speed/Scrub)
      - Stereoscopic VR (StereoCamera side-by-side + head tracking)
-     - Pill Callout Labels + Leader Lines
+     - Bilingual 3D Leader-Line Callout Labels
      - Audio & Narration Cleanup + NeuroSync Event Routing
    ========================================================================== */
 (function (root, factory) {
@@ -34,10 +34,17 @@
   "use strict";
 
   const QUALITY_PRESETS = {
-    mobile: { maxDpr: 1.0, starCount: 420, segments: 64 },
-    balanced: { maxDpr: 1.5, starCount: 950, segments: 112 },
-    high: { maxDpr: 2.0, starCount: 1800, segments: 176 }
+    low: { tier: "low", maxDpr: 1.0, shadows: false, shadowSize: 512, starCount: 380, segments: 48, particleScale: 0.45 },
+    medium: { tier: "medium", maxDpr: 1.5, shadows: true, shadowSize: 512, starCount: 950, segments: 96, particleScale: 1.0 },
+    high: { tier: "high", maxDpr: 2.0, shadows: true, shadowSize: 1024, starCount: 1650, segments: 144, particleScale: 1.45 },
+    ultra: { tier: "ultra", maxDpr: 2.5, shadows: true, shadowSize: 2048, starCount: 2500, segments: 192, particleScale: 2.0 }
   };
+
+  function normalizeQualityTier(tier) {
+    if (tier === "mobile") return "low";
+    if (tier === "balanced") return "medium";
+    return QUALITY_PRESETS[tier] ? tier : "medium";
+  }
 
   function createRuntime(options) {
     const opts = options || {};
@@ -55,7 +62,7 @@
     let interactMgr = null;
     let clock = null;
     let rafId = 0;
-    let qualityTier = opts.quality || "balanced";
+    let qualityTier = normalizeQualityTier(opts.quality || "medium");
     let vrMode = false;
     let pausedWhenHidden = false;
 
@@ -69,13 +76,16 @@
     let showLabels = true;
     let selectedEntities = [];
     let cutawayActive = false;
+    let currentLang = "en";
+    const pressedKeys = new Set();
 
     const callbacks = {
       onEntitySelected: opts.onEntitySelected || (() => {}),
       onPhaseChanged: opts.onPhaseChanged || (() => {}),
       onStatusChanged: opts.onStatusChanged || (() => {}),
       onAudioCue: opts.onAudioCue || (() => {}),
-      onObserve: opts.onObserve || (() => {})
+      onObserve: opts.onObserve || (() => {}),
+      onTourStateChange: opts.onTourStateChange || (() => {})
     };
 
     function registerExperience(def) {
@@ -89,7 +99,7 @@
     }
 
     function getQualityConfig() {
-      return QUALITY_PRESETS[qualityTier] || QUALITY_PRESETS.balanced;
+      return QUALITY_PRESETS[normalizeQualityTier(qualityTier)] || QUALITY_PRESETS.medium;
     }
 
     function ensureRenderer(host) {
@@ -102,7 +112,7 @@
 
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0xe5edf3);
-      scene.fog = new THREE.Fog(0xe5edf3, 14, 48);
+      scene.fog = new THREE.Fog(0xe5edf3, 14, 58);
 
       camCtrl = CameraCtrl.createController(THREE, {
         fov: 46,
@@ -117,14 +127,15 @@
       stereo.eyeSep = 0.064;
 
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
-      applyQualitySettings();
       renderer.setSize(hostEl.clientWidth || 360, hostEl.clientHeight || 360);
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.08;
+      applyQualitySettings();
       hostEl.insertBefore(renderer.domElement, hostEl.firstChild);
 
       bindPointerControls(renderer.domElement);
+      bindKeyControls();
       startLoop();
       return true;
     }
@@ -133,17 +144,45 @@
       if (!renderer || typeof window === "undefined") return;
       const preset = getQualityConfig();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxDpr));
+      if (renderer.shadowMap) {
+        renderer.shadowMap.enabled = !!preset.shadows;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      }
+      if (scene) {
+        scene.traverse((obj) => {
+          if (obj.isDirectionalLight && obj.castShadow && obj.shadow && obj.shadow.mapSize) {
+            if (obj.shadow.mapSize.width !== preset.shadowSize) {
+              obj.shadow.mapSize.width = preset.shadowSize;
+              obj.shadow.mapSize.height = preset.shadowSize;
+              if (obj.shadow.map) { obj.shadow.map.dispose(); obj.shadow.map = null; }
+            }
+          }
+        });
+      }
+      if (activeCtx && typeof activeCtx.onQualityChange === "function") {
+        activeCtx.onQualityChange(preset);
+      }
     }
 
     function setQualityTier(tier) {
-      if (!QUALITY_PRESETS[tier]) return;
-      qualityTier = tier;
+      qualityTier = normalizeQualityTier(tier);
       applyQualitySettings();
+    }
+
+    function bindKeyControls() {
+      if (typeof window === "undefined") return;
+      window.addEventListener("keydown", (e) => {
+        if (camCtrl && camCtrl.isFreeFly()) {
+          pressedKeys.add(e.key.toLowerCase());
+        }
+      });
+      window.addEventListener("keyup", (e) => {
+        pressedKeys.delete(e.key.toLowerCase());
+      });
     }
 
     function bindPointerControls(dom) {
       let down = false;
-      let startX = 0, startY = 0;
       let lastX = 0, lastY = 0;
       let moved = 0;
       let isPan = false;
@@ -153,8 +192,8 @@
         if (vrMode) return;
         down = true;
         isPan = !!(e.shiftKey || e.button === 2);
-        startX = lastX = e.clientX;
-        startY = lastY = e.clientY;
+        lastX = e.clientX;
+        lastY = e.clientY;
         moved = 0;
         camCtrl.setInteracting(true);
         camCtrl.setAutoRotate(false);
@@ -192,7 +231,7 @@
         const dx = e.clientX - lastX;
         const dy = e.clientY - lastY;
         moved += Math.hypot(dx, dy);
-        if (isPan) camCtrl.panBy(dx * 0.0055, dy * 0.0055);
+        if (isPan) camCtrl.panBy(dx * 0.008, dy * 0.008);
         else camCtrl.orbitBy(dx * 0.0085, dy * 0.0075);
         lastX = e.clientX;
         lastY = e.clientY;
@@ -201,13 +240,13 @@
       dom.addEventListener("wheel", (e) => {
         if (vrMode) return;
         e.preventDefault();
-        camCtrl.zoomBy(e.deltaY * 0.0025);
+        camCtrl.zoomBy(e.deltaY * 0.003);
       }, { passive: false });
 
       dom.addEventListener("touchmove", (e) => {
         if (vrMode || e.touches.length !== 2) return;
         const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-        if (lastTouchDist) camCtrl.zoomBy((lastTouchDist - d) * 0.01);
+        if (lastTouchDist) camCtrl.zoomBy((lastTouchDist - d) * 0.012);
         lastTouchDist = d;
       }, { passive: true });
       dom.addEventListener("touchend", () => { lastTouchDist = 0; });
@@ -227,11 +266,13 @@
       ctx.fillStyle = "rgba(10,20,30,0.92)"; ctx.fill();
       ctx.lineWidth = 4; ctx.strokeStyle = spec.color || "#38cfc4"; ctx.stroke();
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.font = "700 32px system-ui,-apple-system,sans-serif"; ctx.fillStyle = "#ffffff";
-      ctx.fillText(spec.title, 256, spec.sub ? 42 : 58);
-      if (spec.sub) {
+      const titleText = currentLang === "hi" && spec.titleHi ? spec.titleHi : spec.title;
+      const subText = currentLang === "hi" && spec.subHi ? spec.subHi : spec.sub;
+      ctx.font = "700 30px system-ui,-apple-system,sans-serif"; ctx.fillStyle = "#ffffff";
+      ctx.fillText(titleText, 256, subText ? 42 : 58);
+      if (subText) {
         ctx.font = "500 22px system-ui,-apple-system,sans-serif"; ctx.fillStyle = "#b8d0e3";
-        ctx.fillText(spec.sub, 256, 79);
+        ctx.fillText(subText, 256, 79);
       }
       const tex = new THREE.CanvasTexture(cv);
       tex.minFilter = THREE.LinearFilter;
@@ -251,7 +292,7 @@
       grp.add(line);
 
       const dot = new THREE.Mesh(
-        new THREE.SphereGeometry(0.028, 12, 10),
+        new THREE.SphereGeometry(spec.dotSize || 0.028, 12, 10),
         new THREE.MeshBasicMaterial({ color: spec.color || 0x38cfc4, depthTest: false })
       );
       dot.position.set(ap[0], ap[1], ap[2]);
@@ -260,14 +301,16 @@
       return grp;
     }
 
+    let lastLabelSpecs = [];
     function setLabels(specs) {
+      lastLabelSpecs = Array.isArray(specs) ? specs : [];
       if (!labelsGroup) return;
       while (labelsGroup.children.length > 0) {
         const ch = labelsGroup.children.pop();
         assetMgr.disposeObject3D(ch);
       }
       labelEntries = {};
-      (specs || []).forEach((sp) => {
+      lastLabelSpecs.forEach((sp) => {
         const g = createPillLabel(sp);
         g.visible = false;
         labelsGroup.add(g);
@@ -282,6 +325,18 @@
       });
     }
 
+    function setLanguage(lang) {
+      currentLang = lang === "hi" ? "hi" : "en";
+      if (lastLabelSpecs.length > 0 && labelsGroup) {
+        const curStage = timeline.getCurrentStage();
+        setLabels(lastLabelSpecs);
+        updateVisibleLabels(curStage ? curStage.labels : []);
+      }
+      if (activeCtx && typeof activeCtx.onLanguageChange === "function") {
+        activeCtx.onLanguageChange(currentLang);
+      }
+    }
+
     function applyCurrentHighlights() {
       if (!interactMgr || !activeExperience) return;
       interactMgr.applyVisualState(selectedEntities, {
@@ -292,6 +347,10 @@
     }
 
     function unmountActive() {
+      if (camCtrl) {
+        camCtrl.stopTour("unmount");
+        camCtrl.setFreeFly(false);
+      }
       if (activeCtx && typeof activeCtx.dispose === "function") {
         try { activeCtx.dispose(); } catch (_e) {}
       }
@@ -304,6 +363,7 @@
       envRoot = null;
       labelsGroup = null;
       labelEntries = {};
+      lastLabelSpecs = [];
       activeCtx = null;
       activeExperience = null;
       selectedEntities = [];
@@ -325,8 +385,13 @@
       activeRoot.add(labelsGroup);
       scene.add(envRoot, activeRoot, secondaryRoot);
 
-      camCtrl.setRotationLimits(def.minDist || 1.9, def.maxDist || 14.0);
+      camCtrl.setRotationLimits(def.minDist || 1.9, def.maxDist || 18.0);
+      camCtrl.setOrbitMode(def.orbitMode || "object");
+      camCtrl.setFreeFly(false);
       camCtrl.setAutoRotate(false);
+      if (def.stages && def.stages[0] && def.stages[0].cameraPose) {
+        camCtrl.setDefaultPose(def.stages[0].cameraPose);
+      }
 
       const api = {
         THREE,
@@ -340,13 +405,14 @@
         simManager,
         timeline,
         getQualityConfig,
+        getLanguage() { return currentLang; },
         setLabels,
         updateVisibleLabels,
         setSceneBackground(hex, fogNear, fogFar) {
           scene.background.setHex(hex);
           scene.fog.color.setHex(hex);
           scene.fog.near = fogNear || 14;
-          scene.fog.far = fogFar || 48;
+          scene.fog.far = fogFar || 58;
         },
         emitPhase(label, dotColor) { callbacks.onPhaseChanged(label, dotColor); },
         emitAudioCue(cue, panX) { callbacks.onAudioCue(cue, panX); },
@@ -354,12 +420,14 @@
         emitObserve(ev) { callbacks.onObserve(Object.assign({ experienceId: def.id }, ev)); }
       };
 
-      callbacks.onStatusChanged({ loading: true, title: "Preparing " + def.title + "…", sub: def.loadingNote || "Building 3D scene locally." });
+      const loadMsg = currentLang === "hi" ? def.title + " तैयार हो रहा है…" : "Preparing " + def.title + "…";
+      callbacks.onStatusChanged({ loading: true, title: loadMsg, sub: def.loadingNote || "Building 3D scene locally." });
 
       return Promise.resolve(def.mount(api))
         .then((ctx) => {
-          if (activeExperience !== def) return null; // unmounted while loading
+          if (activeExperience !== def) return null;
           activeCtx = ctx || {};
+          applyQualitySettings();
           timeline.loadStages(def.stages, stageIdx || 0);
           applyStage(timeline.getCurrentStage(), timeline.getStageIndex());
           callbacks.onStatusChanged({ loading: false });
@@ -373,7 +441,10 @@
 
     function applyStage(stage, idx) {
       if (!stage || !activeExperience) return;
-      if (stage.cameraPose) camCtrl.flyTo(stage.cameraPose);
+      if (stage.cameraPose) {
+        camCtrl.setDefaultPose(stage.cameraPose);
+        camCtrl.flyTo(stage.cameraPose);
+      }
       cutawayActive = !!stage.cutaway;
       selectedEntities = Array.isArray(stage.highlight) ? stage.highlight.slice() : [];
       if (interactMgr && typeof stage.exploded === "number") interactMgr.setExploded(stage.exploded);
@@ -387,7 +458,7 @@
         applyStage(stage, idx);
       },
       onCue(cue) {
-        if (cue && cue.sfx) callbacks.onAudioCue(cue.sfx);
+        if (cue && cue.sfx) callbacks.onAudioCue(cue.sfx, cue.panX || 0);
       }
     });
 
@@ -397,6 +468,13 @@
         if (pausedWhenHidden && !vrMode) return;
         const rawDt = Math.min(clock.getDelta(), 0.05);
         const dt = timeline.step(rawDt);
+
+        if (camCtrl && camCtrl.isFreeFly() && pressedKeys.size > 0) {
+          const fwd = (pressedKeys.has("w") || pressedKeys.has("arrowup") ? 1 : 0) - (pressedKeys.has("s") || pressedKeys.has("arrowdown") ? 1 : 0);
+          const strafe = (pressedKeys.has("d") || pressedKeys.has("arrowright") ? 1 : 0) - (pressedKeys.has("a") || pressedKeys.has("arrowleft") ? 1 : 0);
+          const elev = (pressedKeys.has("e") ? 1 : 0) - (pressedKeys.has("q") ? 1 : 0);
+          if (fwd || strafe || elev) camCtrl.moveFree(fwd * rawDt * 3.8, strafe * rawDt * 3.8, elev * rawDt * 2.5);
+        }
 
         if (interactMgr) interactMgr.updateExplode(rawDt);
         if (activeCtx && typeof activeCtx.update === "function") {
@@ -481,7 +559,10 @@
       unmountActive,
       resize,
       setQualityTier,
-      getQualityTier() { return qualityTier; },
+      getQualityTier() { return normalizeQualityTier(qualityTier); },
+      getQualityConfig,
+      setLanguage,
+      getLanguage() { return currentLang; },
       setPausedWhenHidden(flag) { pausedWhenHidden = !!flag; },
       setVrMode,
       applyHeadPose(w, x, y, z) { if (camCtrl) camCtrl.applyHeadPose(w, x, y, z); },
@@ -494,6 +575,23 @@
       setExploded(v) { if (interactMgr) interactMgr.setExploded(v); },
       setAutoRotate(on) { if (camCtrl) camCtrl.setAutoRotate(on); },
       isAutoRotate() { return camCtrl ? camCtrl.isAutoRotate() : false; },
+      resetCamera() {
+        const st = timeline.getCurrentStage();
+        if (camCtrl) {
+          if (st && st.cameraPose) { camCtrl.stopTour("reset"); camCtrl.setFreeFly(false); camCtrl.flyTo(st.cameraPose); }
+          else camCtrl.reset();
+        }
+      },
+      startTour(frames) {
+        if (!camCtrl) return;
+        camCtrl.startTour(frames, { onStop: () => callbacks.onTourStateChange(false) });
+        callbacks.onTourStateChange(true);
+      },
+      stopTour() { if (camCtrl) camCtrl.stopTour("manual"); callbacks.onTourStateChange(false); },
+      isTourPlaying() { return camCtrl ? camCtrl.isTourPlaying() : false; },
+      setFreeFly(on) { if (camCtrl) camCtrl.setFreeFly(on); },
+      isFreeFly() { return camCtrl ? camCtrl.isFreeFly() : false; },
+      getCameraController() { return camCtrl; },
       focusOnEntity(id) {
         if (!interactMgr || !camCtrl) return;
         const ent = interactMgr.getEntity(id);
@@ -515,6 +613,7 @@
 
   return {
     QUALITY_PRESETS,
+    normalizeQualityTier,
     createRuntime
   };
 });

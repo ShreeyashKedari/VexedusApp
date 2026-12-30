@@ -1,12 +1,15 @@
 /* ==========================================================================
-   VEXEDUS Experience 2 — Physics: Schwarzschild Black Holes & Spacetime (v1.5)
-   Demonstrates the Universal Immersive Engine in Astrophysics:
-     - GLSL Lensing Sky Sphere + Relativistic-inspired Accretion Disk Shader
-     - Event Horizon causal boundary (r_s = 2GM/c²), Photon Sphere (1.5 r_s),
-       ISCO (3 r_s), Dynamic Flamm's Paraboloid Spacetime Curvature Grid, and
-       Light-Ray Deflection Geodesic Arcs
-     - Interactive Orbital Probe Experiment with Prediction + SI Telemetry
-     - Raycaster selection on all 5 structures + NeuroSync Physics integration
+   VEXEDUS Experience 2 — Physics: Schwarzschild Black Holes & Spacetime (v2.0)
+   - Pitch-black Event Horizon (1.0 r_s) + Fresnel Photon Ring Glow + 1.5 r_s
+     Photon Sphere + 3.0 r_s ISCO ring
+   - Custom GLSL Accretion Disk shader with radial temperature gradient,
+     procedural turbulence, Keplerian differential spin & Doppler beaming
+   - Custom GLSL Starfield + Gravitational Lensing Warping Backdrop +
+     InstancedMesh crisp starfield scaled by quality tier
+   - Interactive Mass-deforming Flamm Paraboloid Spacetime Embedding Grid
+   - 360° camera orbit, Free-Fly toggle, Cinematic Tour path, and
+     proximity-modulated lowpass deep-space drone audio
+   - Full English & Hindi beginner-friendly explanations
    ========================================================================== */
 (function (root, factory) {
   if (typeof module !== "undefined" && module.exports) {
@@ -43,20 +46,46 @@
       float seed = hash21(cell);
       vec2 pt = vec2(hash21(cell + seed * 3.17), hash21(cell + seed * 9.73));
       float d = length(local - pt);
-      return (1.0 - smoothstep(0.002, 0.022, d)) * step(threshold, seed) * (0.4 + seed * 2.2);
+      return (1.0 - smoothstep(0.002, 0.022, d)) * step(threshold, seed) * (0.45 + seed * 2.1);
     }
 
     void main() {
       vec2 p = vUv - 0.5;
       float r = length(p);
       vec2 dir = p / max(r, 0.0001);
-      float bend = min(0.28, uStrength * 0.016 / max(r, 0.04));
+      float bend = min(0.32, uStrength * 0.019 / max(r, 0.036));
       vec2 warped = p + dir * bend;
-      float stars = starLayer(warped, 64.0, 0.980) + starLayer(warped, 120.0, 0.990);
-      float einsteinGlow = exp(-abs(r - 0.21) * 42.0) * uStrength * 0.22;
-      vec3 bg = vec3(0.015, 0.028, 0.052);
-      vec3 col = bg + stars * vec3(0.68, 0.84, 1.0) + einsteinGlow * vec3(0.24, 0.65, 0.85);
+      float stars = starLayer(warped, 68.0, 0.978) + starLayer(warped, 128.0, 0.990);
+      float einsteinGlow = exp(-abs(r - 0.21) * 44.0) * uStrength * 0.28;
+      float nebula = 0.5 + 0.5 * sin(warped.x * 7.0 + warped.y * 5.0 + uTime * 0.03);
+      vec3 bg = mix(vec3(0.010, 0.020, 0.042), vec3(0.028, 0.048, 0.095), nebula * 0.45);
+      vec3 col = bg + stars * vec3(0.72, 0.87, 1.0) + einsteinGlow * vec3(0.32, 0.72, 0.92);
       gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  const PHOTON_VERTEX = `
+    varying vec3 vNormal;
+    varying vec3 vViewDir;
+    void main() {
+      vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+      vNormal = normalize(normalMatrix * normal);
+      vViewDir = normalize(-mvPos.xyz);
+      gl_Position = projectionMatrix * mvPos;
+    }
+  `;
+
+  const PHOTON_FRAGMENT = `
+    precision mediump float;
+    varying vec3 vNormal;
+    varying vec3 vViewDir;
+    uniform float uTime;
+    void main() {
+      float ndv = abs(dot(normalize(vNormal), normalize(vViewDir)));
+      float rim = pow(clamp(1.0 - ndv, 0.0, 1.0), 3.6);
+      float shimmer = 0.85 + 0.15 * sin(uTime * 2.1);
+      vec3 col = mix(vec3(0.95, 0.62, 0.24), vec3(1.0, 0.94, 0.78), rim);
+      gl_FragColor = vec4(col * rim * 1.65 * shimmer, rim * 0.88);
     }
   `;
 
@@ -90,105 +119,161 @@
 
     void main() {
       float inner = 1.45;
-      float outer = 4.6;
+      float outer = 4.8;
       float radialT = clamp((vRadius - inner) / (outer - inner), 0.0, 1.0);
-      float spin = vAngle - uTime * (0.65 + 3.0 / max(uMass, 3.0)) * (1.25 - radialT * 0.6);
-      vec2 q = vec2(spin * 2.4, radialT * 7.0);
-      float turb = noise(q) + 0.5 * noise(q * 2.3 + uTime * 0.14);
-      float bands = 0.65 + 0.35 * sin(spin * 14.0 + turb * 5.0);
+      float shearRate = (0.85 + 3.2 / max(uMass, 3.0)) * (1.35 - radialT * 0.78);
+      float spin = vAngle - uTime * shearRate;
+      vec2 q = vec2(spin * 2.6, radialT * 8.5);
+      float turb = noise(q) + 0.55 * noise(q * 2.3 + uTime * 0.16);
+      float bands = 0.62 + 0.38 * sin(spin * 16.0 + turb * 5.2);
       float heat = 1.0 - smoothstep(0.0, 1.0, radialT);
-      float doppler = 0.78 + 0.32 * cos(vAngle - 0.5);
+      // Doppler relativistic-style brightness boost on approaching left limb
+      float approach = cos(vAngle - 0.55);
+      float doppler = 0.74 + 0.42 * approach;
 
-      vec3 edge = vec3(0.24, 0.06, 0.04);
-      vec3 mid = vec3(0.92, 0.36, 0.12);
-      vec3 hot = vec3(1.0, 0.92, 0.74);
-      vec3 col = mix(edge, mid, smoothstep(0.0, 0.65, heat));
-      col = mix(col, hot, smoothstep(0.7, 1.0, heat));
+      vec3 edge = vec3(0.28, 0.06, 0.05);
+      vec3 mid = vec3(0.95, 0.38, 0.11);
+      vec3 hot = vec3(1.0, 0.94, 0.78);
+      vec3 col = mix(edge, mid, smoothstep(0.0, 0.62, heat));
+      col = mix(col, hot, smoothstep(0.68, 1.0, heat));
+      col += vec3(0.14, 0.24, 0.38) * max(0.0, approach) * heat * 0.5;
 
-      float alpha = smoothstep(0.0, 0.12, radialT) * (1.0 - smoothstep(0.75, 1.0, radialT));
-      float bright = (0.28 + heat * 0.85) * bands * doppler * (0.55 + 0.45 * turb);
-      gl_FragColor = vec4(col * bright, alpha * 0.85);
+      float alpha = smoothstep(0.0, 0.10, radialT) * (1.0 - smoothstep(0.76, 1.0, radialT));
+      float bright = (0.32 + heat * 0.92) * bands * doppler * (0.55 + 0.45 * turb);
+      gl_FragColor = vec4(col * bright, alpha * 0.88);
     }
   `;
 
   const ENTITY_META = {
-    "bh-horizon": { title: "Event Horizon (r_s)", summary: "A one-way causal boundary in spacetime at r_s = 2GM/c²—not a physical crust or wall.", conceptId: "bh.horizon" },
-    "bh-photon-sphere": { title: "Photon Sphere (1.5 r_s)", summary: "Unstable shell where grazing photons circle the black hole before escaping or falling in.", conceptId: "bh.lensing" },
-    "bh-accretion-disk": { title: "Accretion Disk & ISCO (3 r_s)", summary: "Infalling plasma heated by friction spiraling down to the Innermost Stable Circular Orbit.", conceptId: "bh.accretion" },
-    "bh-spacetime-grid": { title: "Spacetime Curvature Embedding", summary: "Flamm's paraboloid embedding visualizing radial spatial curvature around mass M.", conceptId: "bh.orbits" },
-    "bh-probe": { title: "Test Probe & Clock", summary: "Measures orbital stability and gravitational time dilation √(1 − r_s/r) relative to distant observers.", conceptId: "bh.time-dilation" }
+    "bh-horizon": {
+      title: "Event Horizon (r_s)", titleHi: "घटना क्षितिज (Event Horizon)",
+      summary: "A one-way causal boundary in spacetime at r_s = 2GM/c²—not a physical crust or wall.",
+      summaryHi: "यह अंतरिक्ष-समय की एकतरफ़ा सीमा है—कोई ठोस दीवार नहीं। इसके पार प्रकाश भी बाहर नहीं आ सकता।",
+      conceptId: "bh.horizon"
+    },
+    "bh-photon-sphere": {
+      title: "Photon Sphere (1.5 r_s)", titleHi: "फोटॉन गोलक (Photon Sphere)",
+      summary: "Unstable shell where grazing light rays loop around the black hole before escaping or falling in.",
+      summaryHi: "वह अस्थिर दायरा जहाँ से गुज़रती प्रकाश किरणें ब्लैक होल के चारों ओर मुड़ सकती हैं।",
+      conceptId: "bh.lensing"
+    },
+    "bh-accretion-disk": {
+      title: "Accretion Disk & ISCO (3 r_s)", titleHi: "अभिवृद्धि डिस्क व ISCO",
+      summary: "Infalling plasma heated by friction spiraling down toward the Innermost Stable Circular Orbit.",
+      summaryHi: "तेज़ी से घूमती अति-गर्म गैस की तश्तरी जो 3 r_s सीमा के अंदर स्थिर नहीं रह पाती।",
+      conceptId: "bh.accretion"
+    },
+    "bh-spacetime-grid": {
+      title: "Spacetime Curvature Embedding", titleHi: "अंतरिक्ष-समय वक्रता जाल",
+      summary: "Flamm's paraboloid embedding visualizing radial spatial curvature around mass M.",
+      summaryHi: "द्रव्यमान M के कारण अंतरिक्ष-समय के झुकाव का गणितीय दृश्य मॉडल।",
+      conceptId: "bh.orbits"
+    },
+    "bh-probe": {
+      title: "Test Probe & Clock", titleHi: "परीक्षण यान एवं घड़ी",
+      summary: "Measures orbital trajectories and gravitational time dilation √(1 − r_s/r) vs distant clocks.",
+      summaryHi: "गुरुत्वाकर्षण के कारण घड़ी की धीमी चाल और कक्षीय मार्ग का परीक्षण करता है।",
+      conceptId: "bh.time-dilation"
+    }
   };
 
   const structures = [
-    { name: "All structures", desc: "Complete Schwarzschild black-hole environment (visual radii normalized relative to r_s; SI values calculated live below).", parts: Object.keys(ENTITY_META), cut: false, rot: [0.35, 0.28], dist: 7.4 },
-    { name: "Event horizon", desc: ENTITY_META["bh-horizon"].summary, parts: ["bh-horizon"], cut: false, rot: [0.1, 0.18], dist: 4.3 },
-    { name: "Photon sphere", desc: ENTITY_META["bh-photon-sphere"].summary, parts: ["bh-photon-sphere"], cut: false, rot: [0.25, 0.22], dist: 4.8 },
-    { name: "Accretion disk", desc: ENTITY_META["bh-accretion-disk"].summary, parts: ["bh-accretion-disk"], cut: false, rot: [0.45, 0.42], dist: 6.8 },
-    { name: "Spacetime curvature", desc: ENTITY_META["bh-spacetime-grid"].summary, parts: ["bh-spacetime-grid"], cut: false, rot: [0.3, 0.55], dist: 8.2 },
-    { name: "Test probe", desc: ENTITY_META["bh-probe"].summary, parts: ["bh-probe"], cut: false, rot: [0.2, 0.35], dist: 6.2 }
+    { name: "All structures", nameHi: "सभी संरचनाएँ", desc: "Complete Schwarzschild black-hole environment (visual radii normalized; SI math calculated live below).", descHi: "ब्लैक होल का संपूर्ण दृश्य (आकार शैक्षिक अनुपात में; वास्तविक किमी गणना नीचे live है)।", parts: Object.keys(ENTITY_META), cut: false, rot: [0.35, 0.28], dist: 7.4 },
+    { name: "Event horizon", nameHi: "घटना क्षितिज", desc: ENTITY_META["bh-horizon"].summary, descHi: ENTITY_META["bh-horizon"].summaryHi, parts: ["bh-horizon"], cut: false, rot: [0.1, 0.18], dist: 4.3 },
+    { name: "Photon sphere", nameHi: "फोटॉन गोलक", desc: ENTITY_META["bh-photon-sphere"].summary, descHi: ENTITY_META["bh-photon-sphere"].summaryHi, parts: ["bh-photon-sphere"], cut: false, rot: [0.25, 0.22], dist: 4.8 },
+    { name: "Accretion disk", nameHi: "अभिवृद्धि डिस्क", desc: ENTITY_META["bh-accretion-disk"].summary, descHi: ENTITY_META["bh-accretion-disk"].summaryHi, parts: ["bh-accretion-disk"], cut: false, rot: [0.45, 0.42], dist: 6.8 },
+    { name: "Spacetime curvature", nameHi: "वक्रता जाल", desc: ENTITY_META["bh-spacetime-grid"].summary, descHi: ENTITY_META["bh-spacetime-grid"].summaryHi, parts: ["bh-spacetime-grid"], cut: false, rot: [0.3, 0.55], dist: 8.2 },
+    { name: "Test probe", nameHi: "परीक्षण यान", desc: ENTITY_META["bh-probe"].summary, descHi: ENTITY_META["bh-probe"].summaryHi, parts: ["bh-probe"], cut: false, rot: [0.2, 0.35], dist: 6.2 }
   ];
 
   const stages = [
     {
       id: "bh-1",
       title: "The Event Horizon",
-      text: "At the Schwarzschild radius r_s = 2GM/c², escape velocity reaches the speed of light. Nothing—not even light—can travel outward across this causal boundary. It is a region of spacetime, not a physical wall.",
-      key: "EQUATION · r_s = 2GM / c²  (scales linearly with mass M)",
-      voice: "Welcome to the Schwarzschild black hole environment. That dark central sphere marks the event horizon—a one-way causal boundary in spacetime, not a solid crust. Increase the black hole mass slider to see the calculated Schwarzschild radius grow in real kilometers.",
+      titleHi: "घटना क्षितिज (Event Horizon)",
+      text: "Imagine swimming upstream in a river that flows faster the closer you get to a waterfall. At the event horizon r_s = 2GM/c², the inward pull exceeds light speed—making it a one-way boundary in spacetime, not a hard crust.",
+      textHi: "कल्पना करें ऐसी नदी की जो झरने के पास प्रकाश की गति से भी तेज़ बहती हो। घटना क्षितिज कोई ठोस सतह नहीं, बल्कि वह अंतिम सीमा है जिसके अंदर से रोशनी भी बाहर नहीं आ सकती।",
+      key: "FORMULA · r_s = 2GM / c²  (artistic shaders visualize the boundary; SI values compute below)",
+      keyHi: "सूत्र · r_s = 2GM / c²  (यह दृश्य शैक्षिक अनुमान है; अंतरिक्ष में ध्वनि नहीं होती)",
+      voice: "Think of a river waterfall where the current flows faster as you get closer. Look at the pitch-black central sphere surrounded by a sharp photon ring: that is the event horizon. It is not a physical crust you could crash into—it is a point of no return in spacetime where not even light can swim back out. Double the black hole mass in the Experiment tab, and its real radius in kilometers doubles right alongside it.",
+      voiceHi: "किसी झरने के तेज़ बहाव की कल्पना करें जहाँ एक सीमा के बाद वापस तैरना असंभव हो जाए। बीच का गहरा काला गोला घटना क्षितिज है। यह कोई ठोस दीवार नहीं, बल्कि अंतरिक्ष की वह एकतरफ़ा सीमा है जिसके भीतर से प्रकाश भी वापस नहीं आ सकता। द्रव्यमान बढ़ाने पर इसकी वास्तविक त्रिज्या किलोमीटर में तुरंत बढ़ती दिखती है।",
       conceptId: "bh.horizon",
-      cameraPose: { pos: [0, 1.4, 6.8], target: [0, 0, 0], rotY: 0.2, rotX: 0.22 },
+      cameraPose: { pos: [0, 1.4, 6.8], target: [0, 0, 0] },
       highlight: ["bh-horizon"],
       labels: ["bh-horizon"],
       showGrid: false, showRays: false, showDisk: true
     },
     {
       id: "bh-2",
-      title: "Gravitational Lensing & Photon Sphere",
-      text: "Curved spacetime bends passing light rays. At r = 1.5 r_s (the golden photon sphere), light can loop around the black hole in unstable circular orbits—producing lensed arcs of background stars.",
-      key: "CONCEPT · Photon sphere = 1.5 r_s  (visual lensing is an educational shader approximation)",
-      voice: "Notice how distant background stars bend around the shadow. Light rays follow curved spacetime geodesics. Grazing rays at one point five times the Schwarzschild radius circle along the golden photon sphere before escaping or plunging inward.",
+      title: "Gravitational Lensing & Photon Ring",
+      titleHi: "गुरुत्वाकर्षण लेंसिंग व फोटॉन वलय",
+      text: "Mass bends space like a bowling ball on a stretched trampoline, forcing passing starlight to curve around the shadow. Grazing photons at 1.5 r_s loop unstably in the golden photon sphere before escaping to your eyes.",
+      textHi: "भारी द्रव्यमान तने हुए कपड़े पर भारी गेंद की तरह अंतरिक्ष को मोड़ देता है, जिससे तारों की रोशनी भी मुड़कर दिखती है। 1.5 r_s पर फोटॉन वलय में प्रकाश अस्थिर चक्कर लगाता है।",
+      key: "CONCEPT · Photon sphere = 1.5 r_s (illustrative GLSL ray-bending approximation)",
+      keyHi: "तथ्य · फोटॉन गोलक = 1.5 r_s (प्रकाश मुड़ने का शैक्षिक दृश्य मॉडल)",
+      voice: "Gravity bends the path of passing light just like a glass lens bends a laser beam. Look at how the glowing golden ring and background stars warp around the dark shadow in our shader approximation. Light skimming at one point five times the Schwarzschild radius circles briefly before escaping toward your eyes or plunging inside.",
+      voiceHi: "जैसे काँच का लेंस रोशनी को मोड़ता है, वैसे ही अत्यधिक गुरुत्वाकर्षण अंतरिक्ष को मोड़कर तारों के प्रकाश का रास्ता घुमा देता है। सुनहरा वलय देखें—यहाँ 1.5 r_s दूरी पर रोशनी की किरणें ब्लैक होल की परिक्रमा कर मुड़ती हुई बाहर निकलती हैं।",
       conceptId: "bh.lensing",
-      cameraPose: { pos: [0, 0.6, 5.2], target: [0, 0, 0], rotY: 0.35, rotX: 0.08 },
+      cameraPose: { pos: [0, 0.7, 5.2], target: [0, 0, 0] },
       highlight: ["bh-photon-sphere"],
       labels: ["bh-photon-sphere", "bh-horizon"],
       showGrid: false, showRays: true, showDisk: false
     },
     {
       id: "bh-3",
-      title: "Accretion Disk & ISCO",
-      text: "Gas with angular momentum orbits in a glowing disk heated by internal friction. Inside 3 r_s—the Innermost Stable Circular Orbit (ISCO)—circular paths become unstable and matter spirals rapidly across the horizon.",
-      key: "THRESHOLD · Schwarzschild ISCO = 3 r_s",
-      voice: "Infalling plasma cannot drop straight inward when it carries sideways spin. It flattens into a superheated accretion disk. Once matter crosses the innermost stable circular orbit at three Schwarzschild radii, stable circular paths disappear and the gas plunges inward.",
+      title: "Glowing Accretion Disk & Doppler Shift",
+      titleHi: "तप्त अभिवृद्धि डिस्क व डॉप्लर प्रभाव",
+      text: "Gas swirling inward forms a flattened hot disk glowing from intense friction. Notice one side shines brighter—gas racing toward you appears boosted by Doppler-style beaming, while inside 3 r_s (ISCO) stable circular orbits vanish.",
+      textHi: "घूमती हुई गैस घर्षण से चमकती तश्तरी बनाती है। जो हिस्सा हमारी ओर तेज़ी से आ रहा है वह अधिक चमकता दिखता है, और 3 r_s (ISCO) के भीतर स्थिर कक्षा समाप्त हो जाती है।",
+      key: "THRESHOLD · Schwarzschild ISCO = 3 r_s · Approaching limb glows brighter",
+      keyHi: "सीमा · ISCO = 3 r_s (इसके अंदर पदार्थ सीधे भीतर गिरने लगता है)",
+      voice: "Matter falling in with sideways spin cannot drop straight down; it whips into a glowing whirlpool called the accretion disk. Notice how the left side approaching you shines hotter and brighter—an artistic demonstration of Doppler beaming. Inside the teal ring at three Schwarzschild radii, stable circular paths fail and matter plunges inward.",
+      voiceHi: "घूर्णन करती गैस सीधे नीचे नहीं गिर सकती, इसलिए वह घर्षण से चमकती एक तेज़ तश्तरी बना लेती है। ध्यान दें कि हमारी ओर आता बायाँ हिस्सा डॉप्लर प्रभाव के कारण अधिक उजला चमकता है। नीली ISCO रेखा (3 r_s) के भीतर कोई स्थिर गोल कक्षा टिक नहीं पाती।",
       conceptId: "bh.accretion",
-      cameraPose: { pos: [0, 2.2, 7.2], target: [0, 0, 0], rotY: 0.4, rotX: 0.35 },
+      cameraPose: { pos: [0.8, 2.2, 7.1], target: [0, 0, 0] },
       highlight: ["bh-accretion-disk"],
       labels: ["bh-accretion-disk"],
       showGrid: false, showRays: false, showDisk: true
     },
     {
       id: "bh-4",
-      title: "Spacetime Curvature & Orbits",
-      text: "Far outside r_s, gravity equals any star of the same mass M. Toggle or inspect the spacetime embedding grid and launch the test probe: only trajectories dipping near or inside 3 r_s face capture.",
-      key: "EXPERIMENT · Predict Probe outcome (Orbit vs Escape vs Capture) and launch",
-      voice: "A black hole is not a cosmic vacuum cleaner. Far from the horizon, planets orbit normally just as around any equal-mass star. Use the Orbit Experiment sliders below to pick a probe radius and speed, predict its path, and launch it across the curved spacetime grid.",
+      title: "Spacetime Curvature & Probe Orbits",
+      titleHi: "अंतरिक्ष वक्रता व परीक्षण यान कक्षा",
+      text: "Far outside the horizon, gravity pulls identically to any star of equal mass. Turn on the Experiment tab, pick a starting radius and launch speed, predict Orbit vs Escape vs Capture, and test the live integrator!",
+      textHi: "दूर से ब्लैक होल का खिंचाव किसी समान द्रव्यमान वाले तारे जैसा ही होता है। Experiment टैब में यान की दूरी और गति बदलकर कक्षा या पलायन का पूर्वानुमान जाँचें!",
+      key: "EXPERIMENT · Test how speed and 3 r_s stability determine probe fate.",
+      keyHi: "प्रयोग · यान की गति और दूरी से तय करें: कक्षा, पलायन या पतन?",
+      voice: "Despite scary myths, a black hole does not vacuum up the distant universe. From far away, its pull matches any ordinary star of the same weight. Look at the sagging spacetime curvature net beneath it: launch the cyan test probe in the Experiment tab and see how sideways speed decides whether it orbits safely, escapes, or spirals in.",
+      voiceHi: "आम धारणा के विपरीत, ब्लैक होल दूर स्थित ग्रहों को निगल नहीं जाता। दूर से इसका गुरुत्वाकर्षण उतने ही द्रव्यमान वाले तारे जैसा होता है। नीचे मुड़ती हुई वक्रता जाली देखें और Experiment टैब में परीक्षण यान छोड़कर कक्षा या पलायन आज़माएँ।",
       conceptId: "bh.orbits",
-      cameraPose: { pos: [0, 3.0, 8.2], target: [0, -0.3, 0], rotY: 0.25, rotX: 0.48 },
+      cameraPose: { pos: [1.1, 3.0, 8.2], target: [0, -0.3, 0] },
       highlight: ["bh-spacetime-grid", "bh-probe"],
       labels: ["bh-spacetime-grid", "bh-probe"],
       showGrid: true, showRays: false, showDisk: true
     },
     {
       id: "bh-5",
-      title: "Gravitational Time Dilation",
-      text: "A clock hovering at radius r > r_s ticks slower as observed from afar by √(1 − r_s / r). Local astronauts feel normal time on their wristwatch, even while distant observers see their signals stretched.",
-      key: "FORMULA · τ_rate = √(1 − r_s / r) relative to a distant observer",
-      voice: "As our test probe approaches the horizon, its clock ticks slower relative to a distant spacecraft by the square root of one minus r_s over r. Locally, time still feels completely ordinary—the difference appears when comparing signals back to distant observers.",
+      title: "Gravity Slows Time",
+      titleHi: "गुरुत्वाकर्षण और समय का धीमा होना",
+      text: "Hovering near deep spacetime curvature slows your clock relative to distant watchers by √(1 − r_s / r). You still feel normal seconds tick on your wrist, while signals sent outward arrive noticeably stretched.",
+      textHi: "गहरे गुरुत्वाकर्षण क्षेत्र में समय दूर खड़े दर्शक की तुलना में धीमा चलता है (√(1 − r_s/r))। आपकी कलाई की घड़ी आपको सामान्य लगेगी, पर बाहर से देखने पर वह बहुत धीमी होगी।",
+      key: "FORMULA · Clock ratio = √(1 − r_s / r) · Audio drone reflects approach depth.",
+      keyHi: "सूत्र · घड़ी दर = √(1 − r_s / r) · नज़दीक जाने पर ध्वनि-आवृत्ति बदलती है।",
+      voice: "Einstein revealed that heavy gravity stretches time itself. As you zoom close to the test probe hovering above the horizon, listen to the synthesized observatory drone deepen—just a creative audio cue, since space is a vacuum. An astronaut by the probe feels normal seconds, yet distant clocks tick far faster according to the square root formula.",
+      voiceHi: "आइंस्टीन ने बताया कि भारी गुरुत्वाकर्षण समय को भी धीमा कर देता है। क्षितिज के पास ज़ूम करने पर हमारा काल्पनिक ध्वनि संकेत बदलता है—याद रहे अंतरिक्ष निर्वात है, यह केवल सीखने का संकेत है। यान के पास समय सामान्य लगता है, लेकिन दूर बैठे दर्शक की तुलना में घड़ी वास्तव में धीमी चलती है।",
       conceptId: "bh.time-dilation",
-      cameraPose: { pos: [0, 1.8, 6.2], target: [0, 0, 0], rotY: -0.25, rotX: 0.26 },
+      cameraPose: { pos: [-1.2, 1.8, 6.2], target: [0, 0, 0] },
       highlight: ["bh-probe", "bh-horizon"],
       labels: ["bh-probe", "bh-horizon"],
       showGrid: true, showRays: false, showDisk: true
     }
+  ];
+
+  const tourKeyframes = [
+    { pose: { pos: [0, 1.4, 6.8], target: [0, 0, 0] }, durationSec: 3.5 },
+    { pose: { pos: [4.2, 0.9, 3.6], target: [0, 0, 0] }, durationSec: 4.0 },
+    { pose: { pos: [0.0, 4.4, 4.6], target: [0, -0.2, 0] }, durationSec: 4.0 },
+    { pose: { pos: [-4.5, 1.5, 3.2], target: [0, 0, 0] }, durationSec: 4.0 }
   ];
 
   const experienceDef = {
@@ -198,55 +283,60 @@
     subject: "Physics",
     category: "physics",
     ambience: "space",
+    orbitMode: "camera",
     neurosyncKey: "vxNeuroSyncState_physics_v1",
-    minDist: 2.8,
-    maxDist: 13.0,
+    minDist: 2.3,
+    maxDist: 16.0,
     environment: { type: "space-observatory", supportsBackdropSwitch: false },
     scientificDisclosure: {
       classification: "validated-math-visual-approximation",
-      summary: "Assumes non-rotating, uncharged Schwarzschild black hole in SI units. Accretion disk, lensing shader, and Flamm-inspired grid are educational approximations. Space vacuum carries no sound; observatory audio is designed sonification."
+      summary: "Educative visualization: GLSL lensing, photon ring glow, and accretion disk are artistic approximations (not full general-relativistic raytracing). Space is a vacuum; ambient drone & filter sweeps are designed sonification. SI telemetry uses exact Schwarzschild equations."
     },
     assets: [{ kind: "procedural-glsl", id: "schwarzschild-scene" }],
     cutawayEntityIds: ["bh-accretion-disk"],
     accentResolver() { return 0x1b4e66; },
     structures,
     stages,
+    tourKeyframes,
     simulation: {
       id: "blackhole",
       title: "Schwarzschild & Probe Experiment",
       params: {
-        massSolar: { label: "Black Hole Mass (M☉)", type: "range", min: 3, max: 65, step: 1, unit: "M☉", default: 10 },
-        probeRadiusRs: { label: "Probe Start Radius (r/r_s)", type: "range", min: 1.4, max: 8.0, step: 0.2, unit: "r_s", default: 4.0 },
-        tangentialSpeedC: { label: "Launch Speed (v/c)", type: "range", min: 0.08, max: 0.72, step: 0.02, unit: "c", default: 0.36 }
+        massSolar: { label: "Black Hole Mass (M☉)", labelHi: "ब्लैक होल द्रव्यमान (M☉)", type: "range", min: 3, max: 65, step: 1, unit: "M☉", default: 10 },
+        probeRadiusRs: { label: "Probe Start Radius (r/r_s)", labelHi: "यान प्रारंभिक दूरी (r/r_s)", type: "range", min: 1.4, max: 8.0, step: 0.2, unit: "r_s", default: 4.0 },
+        tangentialSpeedC: { label: "Launch Speed (v/c)", labelHi: "प्रक्षेपण गति (v/c)", type: "range", min: 0.08, max: 0.72, step: 0.02, unit: "c", default: 0.36 }
       },
       experiment: {
         prompt: "Predict the test probe's trajectory for your chosen radius and launch speed:",
+        promptHi: "चुनी गई दूरी और गति के आधार पर यान के पथ का अनुमान लगाएँ:",
         choices: [
-          { id: "orbit", label: "Bound / Precessing Orbit" },
-          { id: "escape", label: "Escapes Gravity" },
-          { id: "capture", label: "Spirals past Horizon" }
+          { id: "orbit", label: "Bound / Precessing Orbit", labelHi: "सुरक्षित कक्षा" },
+          { id: "escape", label: "Escapes Gravity", labelHi: "गुरुत्व से पलायन" },
+          { id: "capture", label: "Spirals past Horizon", labelHi: "क्षितिज में पतन" }
         ],
         actionLabel: "Launch Probe",
+        actionLabelHi: "यान प्रक्षेपित करें",
         conceptId: "bh.orbits"
       }
     },
     legend: [
       { color: "#0c1118", label: "Event horizon (1 r_s)" },
-      { color: "#e5b567", label: "Photon sphere (1.5 r_s)" },
+      { color: "#e5b567", label: "Photon ring (1.5 r_s)" },
       { color: "#38cfc4", label: "ISCO (3 r_s) & Probe" }
     ],
-    loadingNote: "Compiling GLSL gravitational lensing & accretion shaders.",
+    loadingNote: "Compiling GLSL gravitational lensing, Doppler accretion disk & photon shaders.",
 
     mount(api) {
-      const { THREE, envRoot, root, interactMgr, simManager, getQualityConfig, setLabels } = api;
+      const { THREE, envRoot, root, interactMgr, simManager, getQualityConfig, setLabels, camera } = api;
       const SimMgr = (typeof window !== "undefined" && window.VexedusSimulationManager) || null;
+      const AudioSys = (typeof window !== "undefined" && (window.VexedusAudio || window.VexedusSound)) || null;
 
       api.setSceneBackground(0x060b14, 18, 65);
-      envRoot.add(new THREE.AmbientLight(0x6c88a8, 0.55));
-      const key = new THREE.PointLight(0xffb478, 2.2, 35); key.position.set(0, 1.5, 0); envRoot.add(key);
-      const rim = new THREE.DirectionalLight(0x6cc4ff, 0.9); rim.position.set(-5, 6, 4); envRoot.add(rim);
+      envRoot.add(new THREE.AmbientLight(0x6c88a8, 0.58));
+      const key = new THREE.PointLight(0xffb478, 2.3, 35); key.position.set(0, 1.5, 0); envRoot.add(key);
+      const rim = new THREE.DirectionalLight(0x6cc4ff, 0.95); rim.position.set(-5, 6, 4); envRoot.add(rim);
 
-      // Lensing Sky Sphere (world backdrop)
+      // Lensing Sky Sphere
       const skyMat = new THREE.ShaderMaterial({
         vertexShader: SKY_VERTEX,
         fragmentShader: SKY_FRAGMENT,
@@ -256,52 +346,68 @@
       });
       envRoot.add(new THREE.Mesh(new THREE.SphereGeometry(42, 24, 16), skyMat));
 
-      // Starfield particles scaled by Quality Tier
+      // Instanced background starfield scaled dynamically by quality tier
       const qCfg = getQualityConfig();
-      const sCount = qCfg.starCount;
-      const sGeo = new THREE.BufferGeometry();
-      const sPos = new Float32Array(sCount * 3);
-      for (let i = 0; i < sCount; i++) {
-        const a = i * 2.399963, r = 20 + (i % 37) * 0.55;
-        sPos[i * 3] = Math.cos(a) * r;
-        sPos[i * 3 + 1] = Math.sin(a * 1.37) * r * 0.55;
-        sPos[i * 3 + 2] = Math.sin(a) * r;
+      const maxStars = 2500;
+      const starInst = new THREE.InstancedMesh(
+        new THREE.OctahedronGeometry(0.055, 0),
+        new THREE.MeshBasicMaterial({ color: 0xc5e1ff, transparent: true, opacity: 0.85, depthWrite: false }),
+        maxStars
+      );
+      const dummyMat = new THREE.Matrix4();
+      const dummyPos = new THREE.Vector3();
+      const dummyQ = new THREE.Quaternion();
+      const dummyScale = new THREE.Vector3();
+      for (let i = 0; i < maxStars; i++) {
+        const a = i * 2.399963;
+        const r = 18 + (i % 41) * 0.55;
+        const s = 0.55 + ((i * 17) % 10) * 0.12;
+        dummyPos.set(Math.cos(a) * r, Math.sin(a * 1.37) * r * 0.62, Math.sin(a) * r);
+        dummyScale.setScalar(s);
+        dummyMat.compose(dummyPos, dummyQ, dummyScale);
+        starInst.setMatrixAt(i, dummyMat);
       }
-      sGeo.setAttribute("position", new THREE.BufferAttribute(sPos, 3));
-      envRoot.add(new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0xb7d8f7, size: 0.08, transparent: true, opacity: 0.78, depthWrite: false })));
+      starInst.instanceMatrix.needsUpdate = true;
+      starInst.count = Math.min(maxStars, qCfg.starCount || 950);
+      envRoot.add(starInst);
 
-      // Event Horizon causal boundary (r = 1.0 in normalized r_s units)
+      // Event Horizon (pitch black core) + Fresnel Photon Ring glow shader
       const horizonGroup = new THREE.Group();
       const horizonMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(1.0, 32, 24),
-        new THREE.MeshBasicMaterial({ color: 0x020306 })
+        new THREE.SphereGeometry(1.0, 36, 28),
+        new THREE.MeshBasicMaterial({ color: 0x010204 })
       );
-      const horizonRim = new THREE.Mesh(
-        new THREE.SphereGeometry(1.03, 32, 24),
-        new THREE.MeshBasicMaterial({ color: 0x38cfc4, transparent: true, opacity: 0.16, wireframe: true })
-      );
-      horizonGroup.add(horizonMesh, horizonRim);
+      const photonGlowMat = new THREE.ShaderMaterial({
+        vertexShader: PHOTON_VERTEX,
+        fragmentShader: PHOTON_FRAGMENT,
+        uniforms: { uTime: { value: 0 } },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const horizonHalo = new THREE.Mesh(new THREE.SphereGeometry(1.16, 36, 28), photonGlowMat);
+      horizonGroup.add(horizonMesh, horizonHalo);
       root.add(horizonGroup);
       interactMgr.registerEntity("bh-horizon", horizonGroup, ENTITY_META["bh-horizon"]);
 
-      // Photon Sphere (1.5 r_s)
+      // Sharp Photon Sphere indicator (1.5 r_s)
       const photonRing = new THREE.Mesh(
-        new THREE.TorusGeometry(1.5, 0.024, 12, qCfg.segments),
-        new THREE.MeshBasicMaterial({ color: 0xe5b567, transparent: true, opacity: 0.85 })
+        new THREE.TorusGeometry(1.5, 0.025, 12, qCfg.segments || 96),
+        new THREE.MeshBasicMaterial({ color: 0xf7c56e, transparent: true, opacity: 0.92 })
       );
       photonRing.rotation.x = Math.PI / 2;
       root.add(photonRing);
       interactMgr.registerEntity("bh-photon-sphere", photonRing, ENTITY_META["bh-photon-sphere"]);
 
-      // ISCO indicator ring (3.0 r_s)
+      // ISCO threshold ring (3.0 r_s)
       const iscoRing = new THREE.Mesh(
-        new THREE.RingGeometry(2.97, 3.03, qCfg.segments),
-        new THREE.MeshBasicMaterial({ color: 0x38cfc4, transparent: true, opacity: 0.52, side: THREE.DoubleSide })
+        new THREE.RingGeometry(2.97, 3.04, qCfg.segments || 96),
+        new THREE.MeshBasicMaterial({ color: 0x38cfc4, transparent: true, opacity: 0.54, side: THREE.DoubleSide })
       );
       iscoRing.rotation.x = -Math.PI / 2;
       root.add(iscoRing);
 
-      // GLSL Accretion Disk
+      // GLSL Accretion Disk with Doppler beaming
       const diskMat = new THREE.ShaderMaterial({
         vertexShader: DISK_VERTEX,
         fragmentShader: DISK_FRAGMENT,
@@ -311,12 +417,12 @@
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending
       });
-      const diskMesh = new THREE.Mesh(new THREE.RingGeometry(1.45, 4.6, qCfg.segments, 24), diskMat);
+      const diskMesh = new THREE.Mesh(new THREE.RingGeometry(1.45, 4.8, qCfg.segments || 96, 24), diskMat);
       diskMesh.rotation.x = Math.PI / 2;
       root.add(diskMesh);
       interactMgr.registerEntity("bh-accretion-disk", diskMesh, ENTITY_META["bh-accretion-disk"]);
 
-      // Flamm's Paraboloid Spacetime Embedding Grid (deforms with mass)
+      // Flamm's Paraboloid Spacetime Embedding Grid
       const gridGeo = new THREE.PlaneGeometry(14, 14, 34, 34);
       gridGeo.rotateX(-Math.PI / 2);
       const gridMat = new THREE.MeshBasicMaterial({ color: 0x3d88b5, wireframe: true, transparent: true, opacity: 0.34 });
@@ -332,14 +438,14 @@
           const x = posAttr.getX(i);
           const z = posAttr.getZ(i);
           const r = Math.hypot(x, z);
-          const well = -depthScale * 2.2 / Math.max(0.95, r);
-          posAttr.setY(i, Math.max(-2.6, well));
+          const well = -depthScale * 2.25 / Math.max(0.95, r);
+          posAttr.setY(i, Math.max(-2.75, well));
         }
         posAttr.needsUpdate = true;
       }
       deformGrid(10);
 
-      // Geodesic Light Ray Deflection Curves (for Lensing stage)
+      // Geodesic Light Ray Deflection Curves
       const raysGroup = new THREE.Group();
       [-2.2, -1.65, 1.65, 2.2].forEach((offset) => {
         const sign = offset < 0 ? -1 : 1;
@@ -396,14 +502,17 @@
       syncProbeVisual();
 
       setLabels([
-        { id: "bh-horizon", title: "EVENT HORIZON", sub: "1.0 r_s causal boundary", labelPos: [-1.8, 1.35, 0], anchorPos: [-0.85, 0.45, 0], color: "#38cfc4" },
-        { id: "bh-photon-sphere", title: "PHOTON SPHERE", sub: "1.5 r_s unstable light orbit", labelPos: [2.1, 1.15, 0], anchorPos: [1.5, 0, 0], color: "#e5b567" },
-        { id: "bh-accretion-disk", title: "ACCRETION DISK", sub: "ISCO at 3.0 r_s", labelPos: [2.6, -1.1, 0.5], anchorPos: [2.9, 0, 0.4], color: "#e86874" },
-        { id: "bh-spacetime-grid", title: "SPACETIME CURVATURE", sub: "Embedding geometry", labelPos: [-2.6, -1.45, 1.2], anchorPos: [-2.2, -0.75, 1.0], color: "#56a0f5" },
-        { id: "bh-probe", title: "TEST PROBE", sub: "Orbit & clock rate", labelPos: [2.2, 1.65, 1.4], anchorPos: [3.2, 0.1, 0], color: "#38cfc4" }
+        { id: "bh-horizon", title: "EVENT HORIZON", titleHi: "घटना क्षितिज", sub: "1.0 r_s causal boundary", subHi: "एक-तरफ़ा सीमा", labelPos: [-1.8, 1.35, 0], anchorPos: [-0.85, 0.45, 0], color: "#38cfc4" },
+        { id: "bh-photon-sphere", title: "PHOTON SPHERE", titleHi: "फोटॉन गोलक", sub: "1.5 r_s unstable light orbit", subHi: "प्रकाश का अस्थिर पथ", labelPos: [2.1, 1.15, 0], anchorPos: [1.5, 0, 0], color: "#e5b567" },
+        { id: "bh-accretion-disk", title: "ACCRETION DISK", titleHi: "अभिवृद्धि डिस्क", sub: "ISCO at 3.0 r_s", subHi: "ISCO = 3.0 r_s", labelPos: [2.6, -1.1, 0.5], anchorPos: [2.9, 0, 0.4], color: "#e86874" },
+        { id: "bh-spacetime-grid", title: "SPACETIME CURVATURE", titleHi: "वक्रता जाल", sub: "Embedding geometry", subHi: "अंतरिक्ष झुकाव", labelPos: [-2.6, -1.45, 1.2], anchorPos: [-2.2, -0.75, 1.0], color: "#56a0f5" },
+        { id: "bh-probe", title: "TEST PROBE", titleHi: "परीक्षण यान", sub: "Orbit & clock rate", subHi: "कक्षा व घड़ी दर", labelPos: [2.2, 1.65, 1.4], anchorPos: [3.2, 0.1, 0], color: "#38cfc4" }
       ]);
 
       return {
+        onQualityChange(cfg) {
+          starInst.count = Math.min(maxStars, cfg.starCount || 950);
+        },
         onStage(stage) {
           spacetimeGrid.visible = stage.showGrid !== false;
           raysGroup.visible = !!stage.showRays;
@@ -445,9 +554,16 @@
           horizonGroup.scale.setScalar(visualScale);
 
           skyMat.uniforms.uTime.value = simTime;
-          skyMat.uniforms.uStrength.value = 0.7 + (m / 65) * 0.65;
+          skyMat.uniforms.uStrength.value = 0.72 + (m / 65) * 0.68;
+          photonGlowMat.uniforms.uTime.value = simTime;
           diskMat.uniforms.uTime.value = simTime;
           diskMat.uniforms.uMass.value = m;
+
+          if (AudioSys && typeof AudioSys.setDroneProximity === "function" && camera && typeof camera.getDistance === "function") {
+            const dist = camera.getDistance();
+            const prox = Math.max(0, Math.min(1, 1 - (dist - 2.3) / 10.5));
+            AudioSys.setDroneProximity(prox);
+          }
 
           if (dt > 0 && SimMgr && probeState.active) {
             SimMgr.stepBlackHoleProbe(probeState, dt);
@@ -457,11 +573,11 @@
               lastOutcome = probeState.outcome;
               if (probeState.outcome === "captured") {
                 api.emitAudioCue("horizonCross", 0);
-                api.emitPhase("Horizon Crossed", "#e86874");
+                api.emitPhase(api.getLanguage() === "hi" ? "क्षितिज पार" : "Horizon Crossed", "#e86874");
               } else if (probeState.outcome === "escaped") {
-                api.emitPhase("Probe Escaped", "#56a0f5");
+                api.emitPhase(api.getLanguage() === "hi" ? "यान पलायन" : "Probe Escaped", "#56a0f5");
               } else if (probeState.outcome === "orbiting") {
-                api.emitPhase("Stable / Precessing Orbit", "#38cfc4");
+                api.emitPhase(api.getLanguage() === "hi" ? "स्थायी कक्षा" : "Stable / Precessing Orbit", "#38cfc4");
               }
               if (trialCallback && (probeState.outcome === "captured" || probeState.outcome === "escaped" || probeState.outcome === "orbiting")) {
                 const actual = probeState.outcome === "captured" ? "capture" : probeState.outcome === "escaped" ? "escape" : "orbit";

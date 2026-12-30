@@ -225,7 +225,7 @@
 
   /* ---------------------- 3. Cardiology Telemetry ---------------------- */
   function computeHeartTelemetry(params) {
-    const bpm = Math.max(45, Math.min(150, Number(params.bpm) || 60));
+    const bpm = Math.max(40, Math.min(180, Number(params.bpm) || 60));
     const cycleSec = 60 / bpm;
     // Approximate illustrative stroke volume (~70 mL healthy adult rest) labeled clearly as educational estimate
     const estOutputLMin = Number(((bpm * 70) / 1000).toFixed(2));
@@ -235,6 +235,36 @@
       systoleMs: Math.round(cycleSec * 360),
       diastoleMs: Math.round(cycleSec * 640),
       illustrativeOutputLMin: estOutputLMin
+    };
+  }
+
+  /* ---------------------- 4. Battle of Hydaspes Tactical State ---------------------- */
+  const HYDASPES_PHASES = [
+    { key: "context", phaseEn: "Campaign Context", phaseHi: "अभियान पृष्ठभूमि" },
+    { key: "geography", phaseEn: "Swollen Jhelum River", phaseHi: "उफनती झेलम नदी" },
+    { key: "forces", phaseEn: "Two Great Armies", phaseHi: "दो विशाल सेनाएँ" },
+    { key: "crossing", phaseEn: "Night River Crossing", phaseHi: "रात्रि में नदी पार करना" },
+    { key: "flanking", phaseEn: "Cavalry Flanking Move", phaseHi: "घुड़सवारों का पार्श्व आक्रमण" },
+    { key: "elephants", phaseEn: "War Elephant Advance", phaseHi: "हाथियों का अग्रिम आक्रमण" },
+    { key: "clash", phaseEn: "Phalanx Meets Elephants", phaseHi: "फ़ैलेन्क्स और गज-सेना की टक्कर" },
+    { key: "turning", phaseEn: "Encirclement Turns Tide", phaseHi: "घेराबंदी से निर्णायक मोड़" },
+    { key: "meeting", phaseEn: "Alexander Meets Porus", phaseHi: "सिकंदर और पोरस का संवाद" },
+    { key: "legacy", phaseEn: "Shared Historical Legacy", phaseHi: "ऐतिहासिक विरासत" }
+  ];
+
+  function computeHydaspesTelemetry(params) {
+    const t = Math.max(0, Math.min(1, Number(params.timelineProgress) || 0));
+    const idx = Math.min(9, Math.floor(t * 10));
+    const ph = HYDASPES_PHASES[idx] || HYDASPES_PHASES[0];
+    const strategicMap = !!params.strategicMap;
+    return {
+      timelineProgress: t,
+      phaseIndex: idx,
+      phaseEn: ph.phaseEn,
+      phaseHi: ph.phaseHi,
+      strategicMap,
+      yearLabel: "326 BCE (Monsoon)",
+      riverWidthNote: "~1 km+ swollen floodwater (reconstructed)"
     };
   }
 
@@ -283,6 +313,10 @@
       defaults: { molecule: "H2O", temperatureK: 350, catalyst: false, exploded: 0 },
       compute: computeChemistryTelemetry
     });
+    register("hydaspes", {
+      defaults: { timelineProgress: 0, strategicMap: false },
+      compute: computeHydaspesTelemetry
+    });
 
     return {
       register,
@@ -298,6 +332,7 @@
     C,
     M_SUN,
     MOLECULES,
+    HYDASPES_PHASES,
     schwarzschildRadiusMeters,
     escapeVelocityMs,
     gravitationalTimeRate,
@@ -306,6 +341,7 @@
     stepBlackHoleProbe,
     computeChemistryTelemetry,
     computeHeartTelemetry,
+    computeHydaspesTelemetry,
     createManager
   };
 });

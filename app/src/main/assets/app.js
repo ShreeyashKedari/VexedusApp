@@ -33,8 +33,10 @@
   /* ---------------------- Preferences & Device State ---------------------- */
   const DEFAULT_PREFS = {
     theme: "dark",             // "dark" | "light"
+    language: "en",            // "en" | "hi"
     textScale: "standard",     // "standard" | "large" | "xl"
     highContrast: false,
+    muted: false,
     masterVolume: 0.90,
     sfxEnabled: true,
     sfxVolume: 0.55,
@@ -43,11 +45,11 @@
     musicEnabled: false,
     musicVolume: 0.25,
     voiceName: "",
-    voiceRate: 0.95,
+    voiceRate: 1.0,
     voiceVolume: 1.0,
     hapticsEnabled: true,
     reducedMotion: false,
-    qualityTier: "auto",       // "auto" | "mobile" | "balanced" | "high"
+    qualityTier: "medium",     // "low" | "medium" | "high" | "ultra"
     labBackdrop: "light",      // "light" | "slate"
     vrCaptionSize: "standard", // "standard" | "large"
     vrAutoNarrate: true,
@@ -64,16 +66,20 @@
     hasRotationSensor: false,
     lowRamDevice: false,
     ttsReady: false,
+    hasHindiTts: false,
     sdkInt: 0,
-    versionName: "1.5",
-    versionCode: 5
+    versionName: "2.0",
+    versionCode: 6
   };
 
   function resolveQualityTier() {
-    if (prefs.qualityTier && prefs.qualityTier !== "auto") return prefs.qualityTier;
-    if (deviceState.lowRamDevice) return "mobile";
-    if (typeof navigator !== "undefined" && navigator.deviceMemory && navigator.deviceMemory <= 3) return "mobile";
-    return "balanced";
+    const q = prefs.qualityTier || "medium";
+    if (q === "mobile" || q === "low") return "low";
+    if (q === "balanced" || q === "medium") return "medium";
+    if (q === "high" || q === "ultra") return q;
+    if (deviceState.lowRamDevice) return "low";
+    if (typeof navigator !== "undefined" && navigator.deviceMemory && navigator.deviceMemory <= 3) return "low";
+    return "medium";
   }
 
   function refreshDeviceState() {
@@ -105,7 +111,7 @@
   }
 
   function feedback(snd, hap) {
-    if (snd && prefs.sfxEnabled) sound.play(snd);
+    if (snd && prefs.sfxEnabled && !prefs.muted) sound.play(snd);
     if (hap) haptic(hap);
   }
 
@@ -116,6 +122,9 @@
 
   function applyPrefs() {
     const root = document.documentElement;
+    const lang = prefs.language === "hi" ? "hi" : "en";
+    prefs.language = lang;
+    root.lang = lang;
     root.dataset.theme = prefs.theme;
     root.dataset.textScale = prefs.textScale;
     root.dataset.contrast = prefs.highContrast ? "high" : "normal";
@@ -127,28 +136,46 @@
     const themeUse = $("quickThemeIcon") ? $("quickThemeIcon").querySelector("use") : null;
     if (themeUse) themeUse.setAttribute("href", prefs.theme === "light" ? "#i-moon" : "#i-sun");
 
+    const qLang = $("quickLangBtn");
+    if (qLang) {
+      qLang.dataset.lang = lang;
+      qLang.textContent = lang === "hi" ? "हिं" : "EN";
+    }
+    document.querySelectorAll("#labLangCtrl button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.lang === lang);
+    });
+    document.querySelectorAll("#labVoiceSpeedCtrl button").forEach((b) => {
+      b.classList.toggle("active", Math.abs(Number(b.dataset.rate) - prefs.voiceRate) < 0.08);
+    });
+
+    sound.setMuted(!!prefs.muted);
     sound.setEnabled(!!(prefs.sfxEnabled || prefs.ambienceEnabled || prefs.musicEnabled));
     sound.setMasterVolume(prefs.masterVolume);
     sound.setBusVolume("sfx", prefs.sfxEnabled ? prefs.sfxVolume : 0);
     sound.setBusVolume("ambience", prefs.ambienceEnabled ? prefs.ambienceVolume : 0);
     sound.setBusVolume("music", prefs.musicEnabled ? prefs.musicVolume : 0);
-    if (currentView === "lab" && !labStudyOnly) {
+    sound.setBusVolume("narration", prefs.voiceVolume);
+    if (currentView === "lab" && !labStudyOnly && !prefs.muted) {
       const def = activeExpDef();
       sound.setAmbience(prefs.ambienceEnabled && def ? (def.ambience || "none") : "none");
       sound.setMusicActive(!!prefs.musicEnabled);
     }
 
     if (narration) {
+      if (narration.getLanguage && narration.getLanguage() !== lang) {
+        narration.setLanguage(lang);
+      }
       narration.setSpeed(prefs.voiceRate);
-      narration.setVolume(prefs.voiceVolume);
+      narration.setVolume(prefs.muted ? 0 : prefs.voiceVolume);
       if (prefs.voiceName) narration.setVoice(prefs.voiceName);
     }
 
     const b = bridge();
     if (b) {
       if (typeof b.setHapticsEnabled === "function") b.setHapticsEnabled(prefs.hapticsEnabled);
+      if (typeof b.setSpeechLanguage === "function") b.setSpeechLanguage(lang === "hi" ? "hi-IN" : "en-GB");
       if (typeof b.setSpeechRate === "function") b.setSpeechRate(prefs.voiceRate);
-      if (typeof b.setNarrationVolume === "function") b.setNarrationVolume(prefs.voiceVolume);
+      if (typeof b.setNarrationVolume === "function") b.setNarrationVolume(prefs.muted ? 0 : prefs.voiceVolume);
       if (typeof b.setVoice === "function" && prefs.voiceName) b.setVoice(prefs.voiceName);
       if (typeof b.setSystemChrome === "function") b.setSystemChrome(prefs.theme === "light");
     }
@@ -156,6 +183,7 @@
     if (runtime) {
       runtime.setQualityTier(resolveQualityTier());
       runtime.setBackdrop(prefs.labBackdrop);
+      if (typeof runtime.setLanguage === "function") runtime.setLanguage(lang);
     }
 
     const cap = $("vrCaption");
@@ -164,7 +192,7 @@
     const host = $("viewer");
     if (host) {
       const def = activeExpDef();
-      const useDarkSlate = (def && def.id === "blackhole") || prefs.labBackdrop !== "light";
+      const useDarkSlate = (def && (def.id === "blackhole" || def.id === "hydaspes")) || prefs.labBackdrop !== "light";
       host.classList.toggle("backdrop-slate", useDarkSlate);
     }
     syncToolButtons();
@@ -180,10 +208,17 @@
   let timelineSpeedIdx = 1; // index into [0.5, 1.0, 1.5]
   const TIMELINE_SPEEDS = [0.5, 1.0, 1.5];
 
+  const loc = (obj, field) => {
+    if (!obj) return "";
+    if (prefs.language === "hi" && obj[field + "Hi"]) return obj[field + "Hi"];
+    return obj[field] || "";
+  };
+
   const experiences = [
-    { id: "heart", chipLabel: "Biology · Heart", eyebrow: "BIOLOGY · ANATOMY", title: "The Human Heart", category: "anatomy", subject: "Biology", badge: "Active · Class XII HSC", icon: "i-heart", tone: "live", status: "live", desc: "11-part BodyParts3D anatomy, cutaway chambers, blood-flow pathway, cardiac cycle & VR.", meta: "6 stages · 3D & VR", estTime: "12 min", compLabel: "Components", compVal: "11 meshes" },
-    { id: "blackhole", chipLabel: "Physics · Black Holes", eyebrow: "PHYSICS · ASTROPHYSICS", title: "Black Holes & Spacetime", category: "physics", subject: "Physics", badge: "Live · Relativity & Orbits", icon: "i-orbit", tone: "phys", status: "live", desc: "Schwarzschild radius, GLSL gravitational lensing & accretion disk, Flamm curvature & probe experiment.", meta: "5 stages · Simulation & VR", estTime: "10 min", compLabel: "Simulation", compVal: "SI & GLSL" },
-    { id: "chemistry", chipLabel: "Chemistry · Reactions", eyebrow: "CHEMISTRY · MOLECULAR LAB", title: "Molecules & Reactions", category: "chemistry", subject: "Chemistry", badge: "Live · VSEPR & Kinetics", icon: "i-atom", tone: "chem", status: "live", desc: "3D VSEPR molecular geometry (H₂O, CO₂, CH₄, NH₃), lone-pair repulsion, exploded view & reaction kinetics.", meta: "5 stages · Virtual Lab", estTime: "10 min", compLabel: "Models", compVal: "4 VSEPR + Lab" },
+    { id: "heart", chipLabel: "Biology · Heart", eyebrow: "BIOLOGY · ANATOMY", title: "The Human Heart", titleHi: "मानव हृदय (Human Heart)", category: "anatomy", subject: "Biology", badge: "Active · Class XII HSC", icon: "i-heart", tone: "live", status: "live", desc: "Multi-part 3D heart anatomy, wet-tissue PBR muscle, cutaway chambers, instanced blood flow, 40–180 BPM & VR.", descHi: "मानव हृदय की संपूर्ण 3D संरचना, कक्ष, एक-तरफ़ा कपाट, रक्त प्रवाह और 40–180 BPM धड़कन प्रयोग।", meta: "6 stages · 3D & VR", estTime: "12 min", compLabel: "Components", compVal: "11 parts" },
+    { id: "blackhole", chipLabel: "Physics · Black Holes", eyebrow: "PHYSICS · ASTROPHYSICS", title: "Black Holes & Spacetime", titleHi: "ब्लैक होल व अंतरिक्ष-समय", category: "physics", subject: "Physics", badge: "Live · Relativity & Orbits", icon: "i-orbit", tone: "phys", status: "live", desc: "Schwarzschild radius, GLSL photon ring & Doppler accretion disk, Flamm curvature, cinematic tour & probe experiment.", descHi: "इवेंट होराइजन, फोटॉन रिंग, अभिवृद्धि डिस्क, अंतरिक्ष वक्रता और परीक्षण यान प्रयोग।", meta: "5 stages · Simulation & VR", estTime: "10 min", compLabel: "Simulation", compVal: "SI & GLSL" },
+    { id: "chemistry", chipLabel: "Chemistry · Reactions", eyebrow: "CHEMISTRY · MOLECULAR LAB", title: "Molecules & Reactions", titleHi: "अणु व रासायनिक अभिक्रियाएँ", category: "chemistry", subject: "Chemistry", badge: "Live · VSEPR & Kinetics", icon: "i-atom", tone: "chem", status: "live", desc: "3D VSEPR molecular geometry (CH₄, H₂O, CO₂, NH₃), lone-pair repulsion, exploded view & reaction kinetics.", descHi: "अणुओं का 3D VSEPR आकार, एकाकी इलेक्ट्रॉन युग्म, और तापमान-उत्प्रेरक अभिक्रिया कक्ष।", meta: "5 stages · Virtual Lab", estTime: "10 min", compLabel: "Models", compVal: "4 VSEPR + Lab" },
+    { id: "hydaspes", chipLabel: "History · Hydaspes", eyebrow: "HISTORY · 326 BCE", title: "Battle of the Hydaspes", titleHi: "झेलम का युद्ध (326 ईसा पूर्व)", category: "history", subject: "History", badge: "Live · Alexander vs. Porus", icon: "i-shield", tone: "brass", status: "live", desc: "326 BCE Jhelum valley reconstruction: monsoon crossing, Macedonian phalanx, Companion cavalry, war elephants & strategic map.", descHi: "झेलम नदी के तट पर सिकंदर और राजा पोरस का संग्राम: मानसून में पारगमन, गज-सेना और रणनीतिक मानचित्र।", meta: "10 stages · 3D & Tactical Map", estTime: "15 min", compLabel: "Formations", compVal: "Phalanx & Elephants" },
     { id: "brain", title: "Inside the Brain", category: "anatomy", subject: "Biology", icon: "i-brain", tone: "", status: "planned", desc: "Explore cortical lobes, neural pathways, and sensory processing in guided 3D.", meta: "Planned module" },
     { id: "electricity", title: "Electricity & Fields Lab", category: "physics", subject: "Physics", icon: "i-bolt", tone: "phys", status: "planned", desc: "Interactive circuit topology, potential differences, and electromagnetic induction.", meta: "Planned module" },
     { id: "vectors", title: "3D Vectors & Surfaces", category: "mathematics", subject: "Mathematics", icon: "i-cube", tone: "phys", status: "planned", desc: "Vector fields, multivariable calculus surfaces, and geometric transformations.", meta: "Planned module" }
@@ -193,7 +228,7 @@
     { name: "Mathematics", icon: "i-cube", desc: "3D vectors, calculus surfaces & complex transformations" },
     { name: "Engineering", icon: "i-bolt", desc: "Circuit networks, gear trains & control feedback systems" },
     { name: "Human Systems", icon: "i-brain", desc: "Brain, lungs, skeletal & nervous system labs" },
-    { name: "Earth & History", icon: "i-orbit", desc: "Plate tectonics, planetary systems & architectural reconstructions" }
+    { name: "Astronomy & Earth", icon: "i-orbit", desc: "Solar systems, plate tectonics & planetary geology" }
   ];
 
   const heartFallbackQuestions = [
@@ -208,7 +243,8 @@
   const EXP_3D_CHOICES = {
     heart: ["right-atrium", "left-atrium", "right-ventricle", "left-ventricle", "pulmonary-trunk", "ascending-aorta", "aortic-arch", "superior-vena-cava", "left-coronary", "right-coronary"],
     blackhole: ["bh-horizon", "bh-photon-sphere", "bh-accretion-disk", "bh-spacetime-grid", "bh-probe"],
-    chemistry: ["chem-central-atom", "chem-outer-atom", "chem-covalent-bond", "chem-lone-pair", "chem-reaction-chamber"]
+    chemistry: ["chem-central-atom", "chem-outer-atom", "chem-covalent-bond", "chem-lone-pair", "chem-reaction-chamber"],
+    hydaspes: ["hyd-river", "hyd-macedonian-phalanx", "hyd-companion-cavalry", "hyd-indian-elephants", "hyd-indian-chariots", "hyd-alexander", "hyd-porus"]
   };
 
   /* ---------------------- Register Universal Experiences ---------------------- */
@@ -225,9 +261,9 @@
         if ($("phaseDot") && color) $("phaseDot").style.background = color;
       },
       onStatusChanged(st) { handleRuntimeStatus(st); },
+      onTourStateChange() { syncToolButtons(); },
       onAudioCue(cue, panX) {
-        if (!cue) return;
-        const mix = sound.getMixerState ? sound.getMixerState() : {};
+        if (!cue || prefs.muted) return;
         if (cue === "raySelect") {
           if (prefs.sfxEnabled) sound.playSpatial("raySelect", panX || 0);
         } else if (prefs.ambienceEnabled || prefs.sfxEnabled) {
@@ -246,7 +282,7 @@
         }
       }
     });
-    [window.VexedusHeartExperience, window.VexedusBlackHoleExperience, window.VexedusChemistryExperience].forEach((def) => {
+    [window.VexedusHeartExperience, window.VexedusBlackHoleExperience, window.VexedusChemistryExperience, window.VexedusHydaspesExperience].forEach((def) => {
       if (def) {
         const res = runtime.registerExperience(def);
         if (res.valid) experienceDefs[def.id] = def;
@@ -256,6 +292,7 @@
     if (window.VexedusHeartExperience) experienceDefs.heart = window.VexedusHeartExperience;
     if (window.VexedusBlackHoleExperience) experienceDefs.blackhole = window.VexedusBlackHoleExperience;
     if (window.VexedusChemistryExperience) experienceDefs.chemistry = window.VexedusChemistryExperience;
+    if (window.VexedusHydaspesExperience) experienceDefs.hydaspes = window.VexedusHydaspesExperience;
   }
 
   /* ---------------------- NeuroSync Multi-Domain Intelligence ---------------------- */
@@ -286,6 +323,14 @@
         learnerId: "local-learner"
       });
     }
+    if (window.NeuroSyncHistoryKnowledge) {
+      nsEngines.hydaspes = window.NeuroSyncEngineFactory.createEngine({
+        knowledge: window.NeuroSyncHistoryKnowledge,
+        storage: adapter,
+        storageKey: "vxNeuroSyncState_history_v1",
+        learnerId: "local-learner"
+      });
+    }
   }
 
   /* ---------------------- Per-Experience Progress & Migration ---------------------- */
@@ -294,11 +339,11 @@
 
   let seenMap = readJson("vxSeenMap", null);
   if (!seenMap || typeof seenMap !== "object") {
-    seenMap = { heart: readJson("vxSeen", []), blackhole: [], chemistry: [] };
+    seenMap = { heart: readJson("vxSeen", []), blackhole: [], chemistry: [], hydaspes: [] };
   }
   let lastStageMap = readJson("vxLastStageMap", null);
   if (!lastStageMap || typeof lastStageMap !== "object") {
-    lastStageMap = { heart: Number(localStorage.getItem("vxLastLesson") || 0), blackhole: 0, chemistry: 0 };
+    lastStageMap = { heart: Number(localStorage.getItem("vxLastLesson") || 0), blackhole: 0, chemistry: 0, hydaspes: 0 };
   }
   let bestScoreMap = readJson("vxBestScoreMap", null);
   if (!bestScoreMap || typeof bestScoreMap !== "object") {
@@ -353,6 +398,7 @@
   function defaultConceptForExp(id) {
     if (id === "blackhole") return "bh.horizon";
     if (id === "chemistry") return "chem.vsepr-shape";
+    if (id === "hydaspes") return "hist.geography-monsoon";
     return "heart.overview";
   }
 
@@ -702,17 +748,23 @@
       ? Math.round((nsSummary.masteredCount / nsSummary.totalConcepts) * 100)
       : 0;
     const hr = new Date().getHours();
-    $("homeGreeting").textContent = hr < 12 ? "Good morning." : hr < 18 ? "Ready to explore." : "Evening study session.";
+    $("homeGreeting").textContent = prefs.language === "hi"
+      ? (hr < 12 ? "सुप्रभात।" : hr < 18 ? "सीखने के लिए तैयार?" : "शाम का अध्ययन सत्र।")
+      : (hr < 12 ? "Good morning." : hr < 18 ? "Ready to explore." : "Evening study session.");
     if ($("homeSubjectBadge")) $("homeSubjectBadge").textContent = expMeta.subject.toUpperCase() + " · ACTIVE";
     $("homeHeroMeta").textContent = nextDec
       ? expMeta.subject.toUpperCase() + " · NEUROSYNC · " + nextDec.action.replace(/-/g, " ").toUpperCase()
       : expMeta.subject.toUpperCase() + " · STAGE " + (stageIdx + 1) + " OF " + Math.max(1, stages.length);
-    $("homeHeroTitle").textContent = nextDec ? nextDec.conceptTitle : (stages[stageIdx] ? stages[stageIdx].title : expMeta.title);
-    $("homeHeroDesc").textContent = nextDec ? nextDec.reason : (stages[stageIdx] ? stages[stageIdx].text : expMeta.desc);
-    $("homeResumeLabel").textContent = seen.size > 0 ? "Resume Lab" : "Start Lab";
+    $("homeHeroTitle").textContent = (prefs.language === "hi" && stages[stageIdx])
+      ? loc(stages[stageIdx], "title")
+      : (nextDec ? nextDec.conceptTitle : (stages[stageIdx] ? loc(stages[stageIdx], "title") : loc(expMeta, "title")));
+    $("homeHeroDesc").textContent = (prefs.language === "hi" && stages[stageIdx])
+      ? loc(stages[stageIdx], "text")
+      : (nextDec ? nextDec.reason : (stages[stageIdx] ? loc(stages[stageIdx], "text") : loc(expMeta, "desc")));
+    $("homeResumeLabel").textContent = seen.size > 0 ? (prefs.language === "hi" ? "लैब जारी रखें" : "Resume Lab") : (prefs.language === "hi" ? "लैब शुरू करें" : "Start Lab");
     $("homeProgressPct").textContent = pct + "%";
     setRing($("homeProgressRing"), pct);
-    if ($("homeStepperHeading")) $("homeStepperHeading").textContent = expMeta.title + " Path";
+    if ($("homeStepperHeading")) $("homeStepperHeading").textContent = loc(expMeta, "title") + (prefs.language === "hi" ? " · चरण" : " Path");
 
     const best = bestScoreMap[activeExpId];
     if (nsSummary && nsSummary.activeMisconceptions > 0) {
@@ -732,7 +784,7 @@
     stages.forEach((l, i) => {
       const btn = document.createElement("button");
       btn.className = "step-chip" + (i === stageIdx ? " current" : seen.has(i) ? " done" : "");
-      btn.innerHTML = `<span class="step-num">${seen.has(i) && i !== stageIdx ? "✓" : i + 1}</span><span class="step-text">${l.title}</span>`;
+      btn.innerHTML = `<span class="step-num">${seen.has(i) && i !== stageIdx ? "✓" : i + 1}</span><span class="step-text">${loc(l, "title")}</span>`;
       btn.addEventListener("click", () => {
         setStageIndex(activeExpId, i);
         navigate("lab");
@@ -740,23 +792,25 @@
       stepper.appendChild(btn);
     });
 
-    // Featured shelf: All 3 Live Worlds + 1 Planned teaser
+    // Featured shelf: All Live Worlds + 1 Planned teaser
     const shelf = $("homeDiscoverShelf");
     shelf.innerHTML = "";
-    experiences.slice(0, 4).forEach((exp) => shelf.appendChild(createExpCard(exp)));
+    experiences.slice(0, 5).forEach((exp) => shelf.appendChild(createExpCard(exp)));
   }
 
   function createExpCard(exp) {
     const card = document.createElement("button");
     card.className = "exp-card";
-    card.setAttribute("aria-label", exp.title + " — " + exp.subject + ", " + (exp.status === "live" ? "Live experience" : "Planned module"));
+    const t = loc(exp, "title");
+    const d = loc(exp, "desc");
+    card.setAttribute("aria-label", t + " — " + exp.subject + ", " + (exp.status === "live" ? "Live experience" : "Planned module"));
     card.innerHTML = `
       <div class="exp-card-top">
         <div class="exp-glyph ${exp.tone}"><svg class="ic"><use href="#${exp.icon}"/></svg></div>
         <span class="badge ${exp.status === "live" ? "badge-live" : "badge-planned"}">${exp.status === "live" ? "Live" : "Planned"}</span>
       </div>
-      <h3>${exp.title}</h3>
-      <p>${exp.desc}</p>
+      <h3>${t}</h3>
+      <p>${d}</p>
       <span class="meta">${exp.meta}</span>
     `;
     card.addEventListener("click", () => {
@@ -785,8 +839,8 @@
             <span class="badge badge-live">${exp.badge || exp.subject}</span>
             <span class="meta mono-num">${seen.size}/${stages.length} stages · ${masteryInfo}</span>
           </div>
-          <h2 class="title-md" style="margin-top:12px">${exp.subject} — ${exp.title}</h2>
-          <p class="body-copy" style="margin-top:6px">${exp.desc}</p>
+          <h2 class="title-md" style="margin-top:12px">${exp.subject} — ${loc(exp, "title")}</h2>
+          <p class="body-copy" style="margin-top:6px">${loc(exp, "desc")}</p>
           <div class="bar" style="margin:14px 0"><i style="width:${pct}%"></i></div>
           <div class="btn-row">
             <button class="btn btn-primary" data-hub-detail="${exp.id}">Module Details</button>
@@ -821,6 +875,7 @@
       { id: "anatomy", label: "Biology" },
       { id: "physics", label: "Physics" },
       { id: "chemistry", label: "Chemistry" },
+      { id: "history", label: "History" },
       { id: "planned", label: "Planned" }
     ];
     const bar = $("libraryFilters");
@@ -843,7 +898,7 @@
         libraryFilter === "all" ||
         e.category === libraryFilter ||
         e.status === libraryFilter;
-      const matchText = !q || (e.title + " " + e.desc + " " + e.subject).toLowerCase().includes(q);
+      const matchText = !q || (e.title + " " + (e.titleHi || "") + " " + e.desc + " " + (e.descHi || "") + " " + e.subject).toLowerCase().includes(q);
       return matchCat && matchText;
     });
 
@@ -866,8 +921,8 @@
 
     if ($("detailBadge")) $("detailBadge").textContent = meta.badge || "Live Module";
     if ($("detailEyebrow")) $("detailEyebrow").textContent = meta.eyebrow || (meta.subject + " · " + meta.category).toUpperCase();
-    if ($("detailTitle")) $("detailTitle").textContent = meta.title;
-    if ($("detailDesc")) $("detailDesc").textContent = meta.desc;
+    if ($("detailTitle")) $("detailTitle").textContent = loc(meta, "title");
+    if ($("detailDesc")) $("detailDesc").textContent = loc(meta, "desc");
     if ($("detailSpec1Label")) $("detailSpec1Label").textContent = meta.compLabel || "Components";
     if ($("detailSpec1Val")) $("detailSpec1Val").textContent = meta.compVal || (def && def.structures ? def.structures.length + " groups" : "3D");
     $("detailLessonCount").textContent = stages.length + " stages";
@@ -882,7 +937,7 @@
       b.className = "list-row";
       b.innerHTML = `
         <span class="step-num" style="${done ? "background:var(--ok-soft);color:var(--ok)" : ""}">${done ? "✓" : i + 1}</span>
-        <div class="list-row-main"><strong>${l.title}</strong><small>${l.key}</small></div>
+        <div class="list-row-main"><strong>${loc(l, "title")}</strong><small>${loc(l, "key")}</small></div>
         <div class="list-row-end"><svg class="ic ic-sm"><use href="#i-next"/></svg></div>
       `;
       b.addEventListener("click", () => {
@@ -1496,6 +1551,7 @@
   }
 
   narration = window.VexedusNarration ? window.VexedusNarration.createManager({
+    language: prefs.language,
     getBridge: bridge,
     getAudio: () => sound,
     onState(st) {
@@ -1504,11 +1560,12 @@
       const lbl = $("speakLabel");
       const btn = $("speakBtn");
       const use = btn ? btn.querySelector("use") : null;
-      if (lbl) lbl.textContent = playing ? "Pause" : paused ? "Resume" : "Narrate";
+      const isHi = prefs.language === "hi";
+      if (lbl) lbl.textContent = playing ? (isHi ? "रोकें" : "Pause") : paused ? (isHi ? "जारी" : "Resume") : (isHi ? "सुनें" : "Narrate");
       if (use) use.setAttribute("href", playing ? "#i-pause" : "#i-play");
-      if ($("narrationStatus")) $("narrationStatus").textContent = st.message || (playing ? "Narrating…" : "Audio guide ready");
+      if ($("narrationStatus")) $("narrationStatus").textContent = st.message || (playing ? (isHi ? "बोल रहा है…" : "Narrating…") : (isHi ? "ऑडियो गाइड तैयार" : "Audio guide ready"));
       updateNarrationPreview((playing || paused) && st.currentSentence
-        ? ("Sentence " + (st.sentenceIndex + 1) + "/" + st.totalSentences + ": " + st.currentSentence)
+        ? ((isHi ? "वाक्य " : "Sentence ") + (st.sentenceIndex + 1) + "/" + st.totalSentences + ": " + st.currentSentence)
         : "");
     },
     onCaption(cap) {
@@ -1527,8 +1584,9 @@
 
   function speakText(text) {
     if (!narration) return;
+    narration.setLanguage(prefs.language);
     narration.setSpeed(prefs.voiceRate);
-    narration.setVolume(prefs.voiceVolume);
+    narration.setVolume(prefs.muted ? 0 : prefs.voiceVolume);
     if (prefs.voiceName) narration.setVoice(prefs.voiceName);
     narration.play(text);
   }
@@ -1537,11 +1595,33 @@
     if (narration) narration.stop();
   }
 
+  function setAppLanguage(nextLang) {
+    const lang = nextLang === "hi" ? "hi" : "en";
+    if (prefs.language === lang) return;
+    stopVoice();
+    prefs.language = lang;
+    savePrefs();
+    populateVoiceSelect();
+    if (currentView === "home") renderHome();
+    if (currentView === "hub") renderHub();
+    if (currentView === "library") renderLibrary();
+    if (currentView === "detail") renderDetail();
+    if (currentView === "lab") {
+      if (runtime && typeof runtime.setLanguage === "function") runtime.setLanguage(lang);
+      renderLesson({ preserveTimeline: true });
+      renderStructures();
+      renderBloodRoute();
+      updateTelemetryTiles();
+    }
+    showToast(lang === "hi" ? "हिन्दी भाषा व वर्णन सक्रिय" : "English language & narration active");
+    feedback("select", "select");
+  }
+
   window.onSpeechStart = () => {
-    if ($("narrationStatus")) $("narrationStatus").textContent = "Native voice speaking";
+    if ($("narrationStatus")) $("narrationStatus").textContent = prefs.language === "hi" ? "आवाज़ सक्रिय" : "Native voice speaking";
   };
   window.onSpeechError = (msg) => {
-    if ($("narrationStatus")) $("narrationStatus").textContent = msg || "Narration error";
+    if ($("narrationStatus")) $("narrationStatus").textContent = msg || "Caption sync mode active";
   };
   window.onSpeechRange = (start, end) => {
     if (narration) narration.handleNativeRange(start, end);
@@ -1556,11 +1636,12 @@
     if (!sel || !narration) return;
     const voices = narration.getAvailableVoices();
     const cur = prefs.voiceName || "";
-    sel.innerHTML = '<option value="">System default voice</option>';
+    sel.innerHTML = '<option value="">System default (' + (prefs.language === "hi" ? "हिन्दी" : "English") + ")</option>";
     voices.forEach((v) => {
       const opt = document.createElement("option");
       opt.value = v.name;
-      opt.textContent = v.name + (v.locale ? " (" + v.locale + ")" : "");
+      const tag = (v.language === "hi" || String(v.locale || "").startsWith("hi")) ? "[HI] " : "[EN] ";
+      opt.textContent = tag + v.name + (v.locale ? " (" + v.locale + ")" : "");
       sel.appendChild(opt);
     });
     sel.value = cur;
@@ -1591,12 +1672,14 @@
       });
     };
     syncSeg("#setThemeCtrl button", prefs.theme);
+    syncSeg("#setLangCtrl button", prefs.language || "en");
     syncSeg("#setScaleCtrl button", prefs.textScale);
     syncSeg("#setBackdropCtrl button", prefs.labBackdrop);
     syncSeg("#setVrCapCtrl button", prefs.vrCaptionSize);
-    syncSeg("#setQualityCtrl button", prefs.qualityTier || "auto");
+    syncSeg("#setQualityCtrl button", resolveQualityTier());
 
     $("swContrast").setAttribute("aria-checked", String(prefs.highContrast));
+    if ($("swMuteAudio")) $("swMuteAudio").setAttribute("aria-checked", String(!!prefs.muted));
     $("swSfx").setAttribute("aria-checked", String(prefs.sfxEnabled));
     if ($("swAmbience")) $("swAmbience").setAttribute("aria-checked", String(prefs.ambienceEnabled));
     if ($("swMusic")) $("swMusic").setAttribute("aria-checked", String(prefs.musicEnabled));
@@ -1629,26 +1712,63 @@
   function updateDeviceNotes() {
     $("aboutVersion").textContent = "VEXEDUS v" + deviceState.versionName + " (build " + deviceState.versionCode + ")";
     const sensorTxt = deviceState.hasRotationSensor ? "Rotation sensor ready" : "No hardware rotation sensor detected";
-    const ttsTxt = deviceState.ttsReady ? "Speech engine ready" : "Speech engine pending/unavailable";
+    const hiAvail = deviceState.hasHindiTts || (narration && narration.hasHindiVoice && narration.hasHindiVoice());
+    const ttsTxt = deviceState.ttsReady
+      ? (hiAvail ? "EN + HI voices ready" : "EN voice ready · HI synced captions fallback")
+      : "Synced caption fallback active";
     const vibTxt = deviceState.hasVibrator ? (deviceState.systemHaptics ? "Haptics supported" : "Disabled in Android settings") : "No vibrator reported";
     $("aboutCapabilities").textContent = sensorTxt + " · " + ttsTxt + " · " + vibTxt + (deviceState.sdkInt ? " · API " + deviceState.sdkInt : "");
+    if ($("langDeviceNote")) {
+      $("langDeviceNote").textContent = prefs.language === "hi"
+        ? (hiAvail ? "हिन्दी आवाज़ व देवनागरी पाठ सक्रिय" : "हिन्दी पाठ व सिंक्ड कैप्शन सक्रिय (TTS उपलब्ध न होने पर कैप्शन)")
+        : "English speech, captions, and guided lessons";
+    }
     $("hapticDeviceNote").textContent = !deviceState.systemHaptics ? "Turned off in Android system settings" : deviceState.hasVibrator ? "Tactile confirmation on key actions" : "Not supported on this device/browser";
     $("motionDeviceNote").textContent = deviceState.reducedMotion ? "OS reduced-motion preference active" : "Simplifies transitions across the app";
-    $("sfxStatusNote").textContent = deviceState.ringerNormal === false ? "Device ringer muted/vibrate — audio silenced" : "Subtle harmonic cues; ducks during voice";
+    $("sfxStatusNote").textContent = prefs.muted ? "All audio muted" : deviceState.ringerNormal === false ? "Device ringer muted/vibrate — audio silenced" : "Subtle harmonic cues; ducks during voice";
     if ($("qualityDeviceNote")) {
       const resolved = resolveQualityTier();
       $("qualityDeviceNote").textContent = "Active preset: " + resolved + (deviceState.lowRamDevice ? " (low-RAM device detected)" : "");
     }
     if ($("narrationMeta")) {
-      $("narrationMeta").textContent = (deviceState.ttsReady ? "Android TTS · " : "Web/Caption engine · ") + prefs.voiceRate.toFixed(2) + "×";
+      const langTag = prefs.language === "hi" ? "हिन्दी" : "EN";
+      $("narrationMeta").textContent = langTag + " · " + (deviceState.ttsReady ? "TTS " : "Captions ") + prefs.voiceRate.toFixed(2) + "×";
     }
   }
 
   bindSegMini("setThemeCtrl", () => prefs.theme, (v) => { prefs.theme = v; showToast(v === "light" ? "Atlas Light theme" : "Obsidian Dark theme"); });
+  if ($("setLangCtrl")) {
+    $("setLangCtrl").querySelectorAll("button").forEach((b) => {
+      b.addEventListener("click", () => setAppLanguage(b.dataset.val));
+    });
+  }
+  if ($("quickLangBtn")) {
+    $("quickLangBtn").addEventListener("click", () => setAppLanguage(prefs.language === "hi" ? "en" : "hi"));
+  }
+  document.querySelectorAll("#labLangCtrl button").forEach((b) => {
+    b.addEventListener("click", () => setAppLanguage(b.dataset.lang));
+  });
+  document.querySelectorAll("#labVoiceSpeedCtrl button").forEach((b) => {
+    b.addEventListener("click", () => {
+      prefs.voiceRate = Number(b.dataset.rate) || 1.0;
+      savePrefs();
+      feedback("select", "tap");
+    });
+  });
+  if ($("labMuteBtn")) {
+    $("labMuteBtn").addEventListener("click", () => {
+      prefs.muted = !prefs.muted;
+      if (prefs.muted) stopVoice();
+      savePrefs();
+      showToast(prefs.muted ? "Audio muted" : "Audio unmuted");
+      feedback("tap", "tap");
+    });
+  }
+
   bindSegMini("setScaleCtrl", () => prefs.textScale, (v) => { prefs.textScale = v; });
   bindSegMini("setBackdropCtrl", () => prefs.labBackdrop, (v) => { prefs.labBackdrop = v; });
   bindSegMini("setVrCapCtrl", () => prefs.vrCaptionSize, (v) => { prefs.vrCaptionSize = v; });
-  bindSegMini("setQualityCtrl", () => prefs.qualityTier, (v) => { prefs.qualityTier = v; showToast("Quality tier: " + resolveQualityTier()); });
+  bindSegMini("setQualityCtrl", () => prefs.qualityTier, (v) => { prefs.qualityTier = v; showToast("Quality preset: " + resolveQualityTier()); });
 
   function bindSwitch(id, key, onToggle) {
     const el = $(id);
@@ -1661,6 +1781,7 @@
     });
   }
   bindSwitch("swContrast", "highContrast");
+  bindSwitch("swMuteAudio", "muted", (m) => { if (m) stopVoice(); });
   bindSwitch("swSfx", "sfxEnabled");
   bindSwitch("swAmbience", "ambienceEnabled");
   bindSwitch("swMusic", "musicEnabled");
@@ -1729,11 +1850,13 @@
 
   $("testSfxBtn").addEventListener("click", () => {
     sound.unlock();
-    if (!prefs.sfxEnabled) showToast("Enable Sound Effects first");
+    if (!prefs.sfxEnabled || prefs.muted) showToast("Unmute & enable Sound Effects first");
     else sound.play("lessonDone");
   });
   $("testVoiceBtn").addEventListener("click", () => {
-    speakText("Welcome to Vexedus. Narration is tuned to your preferred speed.");
+    speakText(prefs.language === "hi"
+      ? "वेक्सेडस में आपका स्वागत है। यह आवाज़ आपकी चुनी हुई गति से चल रही है।"
+      : "Welcome to Vexedus. Narration is tuned to your preferred speed.");
   });
   $("testHapticBtn").addEventListener("click", () => {
     if (!prefs.hapticsEnabled) showToast("Enable Haptic Feedback first");
@@ -1818,8 +1941,8 @@
   function showInspectedEntity(hit) {
     const banner = $("labInspectBanner");
     if (!banner || !hit || !hit.meta) return;
-    $("inspectTitle").textContent = hit.meta.title || hit.entityId;
-    $("inspectSummary").textContent = hit.meta.summary || "Selected interactive 3D component.";
+    $("inspectTitle").textContent = loc(hit.meta, "title") || hit.entityId;
+    $("inspectSummary").textContent = loc(hit.meta, "summary") || (prefs.language === "hi" ? "चयनित 3D घटक।" : "Selected interactive 3D component.");
     banner.dataset.entityId = hit.entityId;
     isolatedEntityId = null;
     if ($("inspectIsolateBtn")) $("inspectIsolateBtn").textContent = "Isolate";
@@ -1898,6 +2021,8 @@
     };
     const isHeart = activeExpId === "heart";
     const isBh = activeExpId === "blackhole";
+    const isHyd = activeExpId === "hydaspes";
+    const isHi = prefs.language === "hi";
     const ctx = runtime ? runtime.getActiveContext() : null;
 
     toggle("cutawayBtn", runtime ? runtime.isCutaway() : false);
@@ -1914,6 +2039,12 @@
       toggle("flowBtn", ctx && typeof ctx.isGridVisible === "function" ? ctx.isGridVisible() : bhGridVisible);
       if ($("beatBtnText")) $("beatBtnText").textContent = pausedTimeline ? "Paused" : "Animate";
       toggle("beatBtn", !pausedTimeline);
+    } else if (isHyd) {
+      if ($("flowBtnText")) $("flowBtnText").textContent = "Map";
+      const hydP = runtime && runtime.simManager ? runtime.simManager.getParams("hydaspes") : null;
+      toggle("flowBtn", !!(hydP && hydP.strategicMap));
+      if ($("beatBtnText")) $("beatBtnText").textContent = pausedTimeline ? "Paused" : "Animate";
+      toggle("beatBtn", !pausedTimeline);
     } else {
       if ($("flowBtnText")) $("flowBtnText").textContent = "Chamber";
       toggle("flowBtn", chemReactionActive);
@@ -1923,17 +2054,33 @@
 
     if ($("speedBtnText")) $("speedBtnText").textContent = TIMELINE_SPEEDS[timelineSpeedIdx].toFixed(1) + "×";
 
+    const darkEnv = isBh || isHyd;
     const isLight = prefs.labBackdrop === "light";
-    if ($("backdropBtn")) $("backdropBtn").disabled = isBh;
-    toggle("backdropBtn", !isLight || isBh);
-    if ($("backdropBtnText")) $("backdropBtnText").textContent = isBh ? "Space" : (isLight ? "Clinical" : "Slate");
+    if ($("backdropBtn")) $("backdropBtn").disabled = darkEnv;
+    toggle("backdropBtn", !isLight || darkEnv);
+    if ($("backdropBtnText")) {
+      $("backdropBtnText").textContent = isBh ? "Space" : (isHyd ? "Valley" : (isLight ? "Clinical" : "Slate"));
+    }
+
+    const touring = !!(runtime && typeof runtime.isTourPlaying === "function" && runtime.isTourPlaying());
+    toggle("tourBtn", touring);
+    if ($("tourBtnText")) $("tourBtnText").textContent = touring ? (isHi ? "रोकें" : "Stop") : (isHi ? "टूर" : "Tour");
+
+    const allowFly = isBh || isHyd;
+    const flyEl = $("freeFlyBtn");
+    if (flyEl) {
+      flyEl.classList.toggle("hide", !allowFly);
+      toggle("freeFlyBtn", !!(allowFly && runtime && typeof runtime.isFreeFly === "function" && runtime.isFreeFly()));
+    }
+    toggle("labMuteBtn", !!prefs.muted);
+    if ($("labMuteBtn")) $("labMuteBtn").setAttribute("aria-label", prefs.muted ? "Unmute audio" : "Mute audio");
   }
 
   function renderLegend() {
     const bar = $("labLegendBar");
     const def = activeExpDef();
     if (!bar || !def || !Array.isArray(def.legend)) return;
-    bar.innerHTML = def.legend.map((it) => `<span><i class="dot" style="background:${it.color}"></i>${it.label}</span>`).join("");
+    bar.innerHTML = def.legend.map((it) => `<span><i class="dot" style="background:${it.color}"></i>${loc(it, "label")}</span>`).join("");
   }
 
   function renderNeuroSyncLabCard() {
@@ -1982,9 +2129,10 @@
     }
   }
 
-  function renderLesson() {
+  function renderLesson(opts) {
     const stages = getStagesFor(activeExpId);
     if (!stages.length) return;
+    const isHi = prefs.language === "hi";
     const stageIdx = getStageIndex(activeExpId);
     const l = stages[stageIdx];
     const seen = getSeenSet(activeExpId);
@@ -2005,34 +2153,37 @@
       }
     }
 
-    $("labLessonMeta").textContent = activeExpMeta().subject.toUpperCase() + " · STAGE " + (stageIdx + 1) + " OF " + stages.length;
-    $("labLessonHeader").textContent = l.title;
-    $("lessonCount").textContent = "STAGE " + (stageIdx + 1) + " OF " + stages.length;
-    $("lessonTitle").textContent = l.title;
-    $("lessonText").textContent = l.text;
-    $("lessonKey").textContent = l.key;
+    $("labLessonMeta").textContent = activeExpMeta().subject.toUpperCase() + (isHi ? ` · चरण ${stageIdx + 1} / ${stages.length}` : ` · STAGE ${stageIdx + 1} OF ${stages.length}`);
+    $("labLessonHeader").textContent = loc(l, "title");
+    $("lessonCount").textContent = isHi ? `चरण ${stageIdx + 1} / ${stages.length}` : `STAGE ${stageIdx + 1} OF ${stages.length}`;
+    $("lessonTitle").textContent = loc(l, "title");
+    $("lessonText").textContent = loc(l, "text");
+    $("lessonKey").textContent = loc(l, "key");
     $("prevLessonBtn").disabled = stageIdx === 0;
+    $("prevLessonBtn").innerHTML = '<svg class="ic ic-sm"><use href="#i-back"/></svg> ' + (isHi ? "पिछला" : "Previous");
     $("nextLessonBtn").innerHTML = stageIdx === stages.length - 1
-      ? 'Knowledge Check <svg class="ic ic-sm"><use href="#i-arrow-r"/></svg>'
-      : 'Next Stage <svg class="ic ic-sm"><use href="#i-next"/></svg>';
+      ? (isHi ? 'ज्ञान परीक्षा <svg class="ic ic-sm"><use href="#i-arrow-r"/></svg>' : 'Knowledge Check <svg class="ic ic-sm"><use href="#i-arrow-r"/></svg>')
+      : (isHi ? 'अगला चरण <svg class="ic ic-sm"><use href="#i-next"/></svg>' : 'Next Stage <svg class="ic ic-sm"><use href="#i-next"/></svg>');
 
     if ($("labUpdateBtn")) $("labUpdateBtn").classList.toggle("hide", activeExpId !== "heart");
 
     if (prevCount < stages.length && seen.size === stages.length) {
-      showToast("All " + stages.length + " stages explored", "ok");
+      showToast(isHi ? `सभी ${stages.length} चरण पूरे हुए` : `All ${stages.length} stages explored`, "ok");
       feedback("lessonDone", "complete");
     }
 
     const expDef = activeExpDef();
     if ($("labAttribution") && expDef && expDef.scientificDisclosure) {
-      $("labAttribution").textContent = expDef.scientificDisclosure.summary;
+      $("labAttribution").textContent = loc(expDef.scientificDisclosure, "summary") || expDef.scientificDisclosure.summary;
     }
     renderLegend();
 
-    if (narration) narration.load(l.voice, 0);
+    if (narration) narration.load(loc(l, "voice"), 0);
 
     if (runtime && runtime.getActiveExperience() && runtime.getActiveExperience().id === activeExpId) {
-      runtime.timeline.goToStage(stageIdx);
+      if (!(opts && opts.preserveTimeline)) {
+        runtime.timeline.goToStage(stageIdx);
+      }
       const ctx = runtime.getActiveContext();
       if (activeExpId === "chemistry" && ctx) chemReactionActive = (l.mode === "reaction");
       if (activeExpId === "blackhole" && ctx && typeof ctx.isGridVisible === "function") bhGridVisible = ctx.isGridVisible();
@@ -2045,13 +2196,15 @@
   function renderStructures() {
     const box = $("structureTabs");
     const def = activeExpDef();
+    const isHi = prefs.language === "hi";
     const list = (def && Array.isArray(def.structures)) ? def.structures : [];
     box.innerHTML = "";
     if (!list.length) return;
+    const compPrefix = isHi ? "घटक: " : "Components: ";
 
     list.forEach((s, i) => {
       const b = document.createElement("button");
-      b.textContent = s.name;
+      b.textContent = loc(s, "name");
       b.className = "chip" + ((activeStructureIdx === i || (activeStructureIdx === -1 && i === 0)) ? " active" : "");
       b.addEventListener("click", () => {
         activeStructureIdx = i;
@@ -2059,26 +2212,30 @@
         clearInspectedEntity();
         box.querySelectorAll(".chip").forEach((x) => x.classList.remove("active"));
         b.classList.add("active");
-        $("structureTitle").textContent = s.name;
-        $("structureText").textContent = s.desc;
-        $("structurePartsMeta").textContent = "Components: " + s.parts.join(", ");
+        $("structureTitle").textContent = loc(s, "name");
+        $("structureText").textContent = loc(s, "desc");
+        $("structurePartsMeta").textContent = compPrefix + s.parts.join(", ");
 
         const stageIdx = getStageIndex(activeExpId);
         const curStage = getStagesFor(activeExpId)[stageIdx];
         if (runtime) {
           runtime.setAutoRotate(false);
+          const ctx = runtime.getActiveContext();
+          const useCustomFocus = !!(ctx && typeof ctx.focusStructureSpec === "function" && s.camPos);
+          const pose = useCustomFocus
+            ? null
+            : { pos: [0, 0.14, s.dist || 4.2], target: [0, 0, 0], rotY: s.rot ? s.rot[0] : 0, rotX: s.rot ? s.rot[1] : 0 };
           runtime.setSelectedEntities(
             i === 0 ? [] : s.parts,
             !!s.cut,
             i === 0 ? (curStage ? curStage.labels : s.parts) : s.parts,
-            { pos: [0, 0.14, s.dist || 4.2], target: [0, 0, 0], rotY: s.rot ? s.rot[0] : 0, rotX: s.rot ? s.rot[1] : 0 }
+            pose
           );
+          if (useCustomFocus) ctx.focusStructureSpec(s);
           if (activeExpId === "heart") {
-            const ctx = runtime.getActiveContext();
             if (ctx && typeof ctx.setThoraxVisible === "function") ctx.setThoraxVisible(false);
           }
           if (activeExpId === "chemistry") {
-            const ctx = runtime.getActiveContext();
             if (ctx && typeof ctx.setReactionMode === "function") {
               chemReactionActive = false;
               ctx.setReactionMode(false);
@@ -2101,20 +2258,21 @@
       box.appendChild(b);
     });
     const cur = list[Math.max(0, activeStructureIdx)];
-    $("structureTitle").textContent = cur.name;
-    $("structureText").textContent = cur.desc;
-    $("structurePartsMeta").textContent = "Components: " + cur.parts.join(", ");
+    $("structureTitle").textContent = loc(cur, "name");
+    $("structureText").textContent = loc(cur, "desc");
+    $("structurePartsMeta").textContent = compPrefix + cur.parts.join(", ");
   }
 
   function renderBloodRoute() {
     const list = $("bloodRouteList");
     const def = activeExpDef();
+    const isHi = prefs.language === "hi";
     const isHeartRoute = activeExpId === "heart" && def && Array.isArray(def.bloodRoute);
-    if ($("labRouteTabBtn")) $("labRouteTabBtn").textContent = isHeartRoute ? "Blood Route" : "Guided Path";
+    if ($("labRouteTabBtn")) $("labRouteTabBtn").textContent = isHeartRoute ? (isHi ? "रक्त प्रवाह" : "Blood Route") : (isHi ? "निर्देशित पथ" : "Guided Path");
     if ($("routeTabHint")) {
       $("routeTabHint").textContent = isHeartRoute
-        ? "Tap any step to highlight that chamber or vessel along the blood-flow circuit."
-        : "Tap any guided camera bookmark to jump the viewport and explanation there.";
+        ? (isHi ? "रक्त परिसंचरण पथ पर किसी भी चरण पर टैप कर उस हिस्से को 3D में देखें।" : "Tap any step to highlight that chamber or vessel along the blood-flow circuit.")
+        : (isHi ? "सीधे उस चरण पर 3D दृश्य और व्याख्या ले जाने के लिए टैप करें।" : "Tap any guided camera bookmark to jump the viewport and explanation there.");
     }
     list.innerHTML = "";
 
@@ -2122,7 +2280,7 @@
       def.bloodRoute.forEach((st, i) => {
         const b = document.createElement("button");
         b.className = "route-step" + (activeRouteIdx === i ? " active" : "");
-        b.innerHTML = `<span class="route-dot" style="background:${st.color}"></span><div><strong>${i + 1}. ${st.title}</strong><small>${st.desc}</small></div>`;
+        b.innerHTML = `<span class="route-dot" style="background:${st.color}"></span><div><strong>${i + 1}. ${loc(st, "title")}</strong><small>${loc(st, "desc")}</small></div>`;
         b.addEventListener("click", () => {
           activeRouteIdx = i;
           activeStructureIdx = -1;
@@ -2157,7 +2315,7 @@
       stages.forEach((st, i) => {
         const b = document.createElement("button");
         b.className = "route-step" + (getStageIndex(activeExpId) === i ? " active" : "");
-        b.innerHTML = `<span class="route-dot" style="background:var(--accent)"></span><div><strong>${i + 1}. ${st.title}</strong><small>${st.key}</small></div>`;
+        b.innerHTML = `<span class="route-dot" style="background:var(--accent)"></span><div><strong>${i + 1}. ${loc(st, "title")}</strong><small>${loc(st, "key")}</small></div>`;
         b.addEventListener("click", () => {
           setStageIndex(activeExpId, i);
           stopVoice();
@@ -2191,6 +2349,55 @@
     }, 260);
   }
 
+  function updateHydaspesStrategicMap(progress, strategicOn) {
+    const box = $("hydStrategicMapBox");
+    if (!box) return;
+    if (activeExpId !== "hydaspes") {
+      box.classList.add("hide");
+      box.innerHTML = "";
+      return;
+    }
+    box.classList.remove("hide");
+    const isHi = prefs.language === "hi";
+    const t = Math.max(0, Math.min(1, Number(progress || 0)));
+    const pct = Math.round(t * 100);
+
+    // Parametric marker tracks mapped to the 3D coordinate system
+    const cavT = Math.max(0, Math.min(1, (t - 0.25) / 0.65));
+    const cavX = 72 + cavT * 118 + (t > 0.72 ? (t - 0.72) * 140 : 0);
+    const cavY = t < 0.35 ? 92 - (t / 0.35) * 60 : 32 + ((t - 0.35) / 0.65) * 64;
+    const phxT = Math.max(0, Math.min(1, (t - 0.38) / 0.48));
+    const phxX = 152 + phxT * 26;
+    const phxY = 44 + phxT * 38;
+    const cratX = t >= 0.78 ? 148 : 64;
+
+    box.innerHTML =
+      `<svg viewBox="0 0 320 168" role="img" aria-label="Battle of Hydaspes Strategic Map Schematic">` +
+        `<rect x="0" y="0" width="112" height="168" fill="#1a2a24"/>` +
+        `<rect x="148" y="0" width="38" height="168" fill="#2d241b"/>` +
+        `<rect x="186" y="0" width="134" height="168" fill="#282b1d"/>` +
+        `<path d="M126 0 C114 42, 146 84, 128 128 C118 148, 128 160, 126 168 L148 168 C150 154, 138 144, 148 126 C164 84, 136 42, 148 0 Z" fill="#175d85"/>` +
+        `<ellipse cx="128" cy="28" rx="9" ry="11" fill="#3a4c32" stroke="#7fb3d5" stroke-width="0.9"/>` +
+        `<path d="M68 90 C84 52, 100 32, 124 28 C142 25, 160 28, 174 36" fill="none" stroke="#60a5fa" stroke-width="1.8" stroke-dasharray="4 3" opacity="${t >= 0.22 ? "0.95" : "0.35"}"/>` +
+        `<path d="M178 40 C208 48, 224 72, 232 98" fill="none" stroke="#60a5fa" stroke-width="1.6" stroke-dasharray="3 2" opacity="${t >= 0.55 ? "0.92" : "0.22"}"/>` +
+        `<rect x="${cratX - 10}" y="94" width="20" height="12" rx="2" fill="#2563eb" stroke="#bfdbfe" stroke-width="1"/>` +
+        `<rect x="${phxX - 16}" y="${phxY - 6}" width="32" height="12" rx="2" fill="#3b82f6" stroke="#dbeafe" stroke-width="1"/>` +
+        `<circle cx="${Math.min(256, cavX)}" cy="${cavY}" r="6.5" fill="#60a5fa" stroke="#ffffff" stroke-width="1.2"/>` +
+        `<rect x="196" y="84" width="28" height="34" rx="4" fill="#d97706" stroke="#fde68a" stroke-width="1.2"/>` +
+        `<circle cx="204" cy="64" r="5" fill="#fbbf24" opacity="${t > 0.65 ? "0.55" : "0.95"}"/>` +
+        `<circle cx="204" cy="134" r="5" fill="#fbbf24" opacity="${t > 0.65 ? "0.55" : "0.95"}"/>` +
+        `<text x="10" y="16" fill="#93c5fd" font-size="9" font-weight="700">${isHi ? "पश्चिमी तट (शिविर)" : "WEST BANK (CAMP)"}</text>` +
+        `<text x="194" y="16" fill="#fcd34d" font-size="9" font-weight="700">${isHi ? "पूर्वी मैदान (पौरव)" : "EASTERN PLAIN (PORUS)"}</text>` +
+        `<text x="139" y="156" fill="#7dd3fc" font-size="8.5" text-anchor="middle">${isHi ? "झेलम" : "Jhelum"}</text>` +
+        `<text x="128" y="18" fill="#cbd5e1" font-size="8" text-anchor="middle">${isHi ? "ऊपरी द्वीप" : "Crossing Island"}</text>` +
+        `<text x="210" y="104" fill="#fffbeb" font-size="8" font-weight="700" text-anchor="middle">${isHi ? "गज-दल" : "Elephants"}</text>` +
+      `</svg>` +
+      `<div class="strategic-map-cap">${isHi
+        ? `रणनीतिक मानचित्र आरेख · ${pct}% · ${strategicOn ? "3D ऊपर से दृश्य सक्रिय" : "नीचे टॉगल या डॉक से 3D मानचित्र चुनें"}`
+        : `Strategic Map Schematic · ${pct}% · ${strategicOn ? "3D Overhead View active" : "Toggle Strategic Map below or in Dock for overhead 3D framing"}`
+      }</div>`;
+  }
+
   function renderExperimentPanel() {
     const def = activeExpDef();
     const sim = def ? def.simulation : null;
@@ -2198,29 +2405,32 @@
     const trialBox = $("expTrialBox");
     const disc = $("expDisclosure");
     if (!sim || !controlsBox) return;
+    const isHi = prefs.language === "hi";
 
-    if ($("expSimEyebrow")) $("expSimEyebrow").textContent = activeExpMeta().subject.toUpperCase() + " · VIRTUAL LAB";
-    if ($("expSimTitle")) $("expSimTitle").textContent = sim.title || "Simulation Variables";
-    if (disc && def.scientificDisclosure) disc.textContent = def.scientificDisclosure.summary;
+    if ($("expSimEyebrow")) $("expSimEyebrow").textContent = activeExpMeta().subject.toUpperCase() + (isHi ? " · वर्चुअल लैब" : " · VIRTUAL LAB");
+    if ($("expSimTitle")) $("expSimTitle").textContent = loc(sim, "title") || (isHi ? "सिमुलेशन चर" : "Simulation Variables");
+    if (disc && def.scientificDisclosure) disc.textContent = loc(def.scientificDisclosure, "summary") || def.scientificDisclosure.summary;
 
     controlsBox.innerHTML = "";
     const curParams = runtime ? runtime.simManager.getParams(sim.id) : {};
+    updateHydaspesStrategicMap(curParams.timelineProgress, !!curParams.strategicMap);
 
     Object.keys(sim.params || {}).forEach((key) => {
       const cfg = sim.params[key];
       const val = typeof curParams[key] !== "undefined" ? curParams[key] : cfg.default;
+      const cfgLabel = loc(cfg, "label") || key;
       const row = document.createElement("div");
       row.className = "exp-control-row";
 
       if (cfg.type === "select") {
-        row.innerHTML = `<div class="exp-control-head"><span>${cfg.label}</span></div>`;
+        row.innerHTML = `<div class="exp-control-head"><span>${cfgLabel}</span></div>`;
         const sel = document.createElement("select");
         sel.className = "exp-select";
-        sel.setAttribute("aria-label", cfg.label);
+        sel.setAttribute("aria-label", cfgLabel);
         (cfg.options || []).forEach((o) => {
           const opt = document.createElement("option");
           opt.value = o.value;
-          opt.textContent = o.label;
+          opt.textContent = loc(o, "label");
           sel.appendChild(opt);
         });
         sel.value = String(val);
@@ -2242,7 +2452,7 @@
         head.className = "exp-control-head";
         head.style.marginBottom = "0";
         const lbl = document.createElement("span");
-        lbl.textContent = cfg.label;
+        lbl.textContent = cfgLabel;
         const sw = document.createElement("button");
         sw.type = "button";
         sw.className = "switch";
@@ -2256,11 +2466,16 @@
           const ctx = runtime.getActiveContext();
           if (ctx && typeof ctx.onSimParamChange === "function") ctx.onSimParamChange(key, next);
           if (activeExpId === "chemistry") chemReactionActive = true;
+          if (activeExpId === "hydaspes") {
+            const p = runtime.simManager.getParams("hydaspes");
+            updateHydaspesStrategicMap(p.timelineProgress, next);
+          }
           syncToolButtons();
           updateTelemetryTiles();
           feedback(next ? "toggleOn" : "toggleOff", "toggle");
           const eng = activeNs(activeExpId);
-          if (eng) eng.observe({ conceptId: "chem.catalysis", activityId: "sim-" + key, type: "simulation.explored", outcome: { param: key, value: next } });
+          const cid = key === "catalyst" ? "chem.catalysis" : defaultConceptForExp(activeExpId);
+          if (eng && cid) eng.observe({ conceptId: cid, activityId: "sim-" + key, type: "simulation.explored", outcome: { param: key, value: next } });
         });
         head.append(lbl, sw);
         row.appendChild(head);
@@ -2268,10 +2483,10 @@
         const head = document.createElement("div");
         head.className = "exp-control-head";
         const lbl = document.createElement("span");
-        lbl.textContent = cfg.label;
+        lbl.textContent = cfgLabel;
         const readout = document.createElement("span");
         readout.className = "mono-num";
-        readout.textContent = val + (cfg.unit ? " " + cfg.unit : "");
+        readout.textContent = (activeExpId === "hydaspes" && key === "timelineProgress" ? Math.round(Number(val) * 100) + "%" : val + (cfg.unit ? " " + cfg.unit : ""));
         head.append(lbl, readout);
         const wrap = document.createElement("div");
         wrap.className = "range-wrap";
@@ -2281,16 +2496,20 @@
         rng.max = String(cfg.max);
         rng.step = String(cfg.step);
         rng.value = String(val);
-        rng.setAttribute("aria-label", cfg.label);
+        rng.setAttribute("aria-label", cfgLabel);
         rng.addEventListener("input", () => {
           const num = Number(rng.value);
-          readout.textContent = num + (cfg.unit ? " " + cfg.unit : "");
+          readout.textContent = (activeExpId === "hydaspes" && key === "timelineProgress" ? Math.round(num * 100) + "%" : num + (cfg.unit ? " " + cfg.unit : ""));
           if (!runtime) return;
           runtime.simManager.setParam(sim.id, key, num);
           const ctx = runtime.getActiveContext();
           if (ctx && typeof ctx.onSimParamChange === "function") ctx.onSimParamChange(key, num);
           if (activeExpId === "chemistry" && key === "temperatureK") chemReactionActive = true;
           if (activeExpId === "chemistry" && key === "exploded") chemReactionActive = false;
+          if (activeExpId === "hydaspes" && key === "timelineProgress") {
+            const p = runtime.simManager.getParams("hydaspes");
+            updateHydaspesStrategicMap(num, !!(p && p.strategicMap));
+          }
           syncToolButtons();
           updateTelemetryTiles();
         });
@@ -2307,8 +2526,8 @@
 
     if (sim.experiment && trialBox) {
       trialBox.classList.remove("hide");
-      $("expTrialPrompt").textContent = sim.experiment.prompt;
-      $("expTrialRunLabel").textContent = sim.experiment.actionLabel || "Run Experiment";
+      $("expTrialPrompt").textContent = loc(sim.experiment, "prompt");
+      $("expTrialRunLabel").textContent = loc(sim.experiment, "actionLabel") || (isHi ? "प्रयोग चलाएँ" : "Run Experiment");
       $("expTrialResult").classList.add("hide");
       selectedTrialPrediction = null;
       const cBox = $("expTrialChoices");
@@ -2317,7 +2536,7 @@
         const b = document.createElement("button");
         b.type = "button";
         b.className = "chip";
-        b.textContent = ch.label;
+        b.textContent = loc(ch, "label");
         b.addEventListener("click", () => {
           selectedTrialPrediction = ch.id;
           cBox.querySelectorAll(".chip").forEach((x) => x.classList.toggle("active", x === b));
@@ -2331,7 +2550,7 @@
         const ctx = runtime.getActiveContext();
         if (!ctx || typeof ctx.runExperiment !== "function") return;
         if (!selectedTrialPrediction) {
-          showToast("Pick a prediction hypothesis first");
+          showToast(isHi ? "पहले एक पूर्वानुमान विकल्प चुनें" : "Pick a prediction hypothesis first");
           feedback("tap", "tap");
           return;
         }
@@ -2339,7 +2558,7 @@
         if (activeExpId === "chemistry") chemReactionActive = true;
         syncToolButtons();
         const fb = $("expTrialResult");
-        fb.textContent = "Experiment running in 3D view… observe trajectory and telemetry above.";
+        fb.textContent = isHi ? "3D दृश्य में प्रयोग चल रहा है… ऊपर टेलीमेट्री देखें।" : "Experiment running in 3D view… observe trajectory and telemetry above.";
         fb.classList.remove("hide");
         feedback("open", "confirm");
 
@@ -2385,7 +2604,7 @@
       feedback("toggleOn", "tap");
     } else if (curStage) {
       feedback("tap", "tap");
-      speakText(curStage.voice);
+      speakText(loc(curStage, "voice"));
     }
   });
   if ($("prevSentBtn")) $("prevSentBtn").addEventListener("click", () => { if (narration) narration.prevSentence(); feedback("tap", "tap"); });
@@ -2421,7 +2640,7 @@
     $("labReplayTimelineBtn").addEventListener("click", () => {
       if (runtime) runtime.timeline.replayStage();
       const curStage = getStagesFor(activeExpId)[getStageIndex(activeExpId)];
-      if (curStage) speakText(curStage.voice);
+      if (curStage) speakText(loc(curStage, "voice"));
       feedback("confirm", "tap");
     });
   }
@@ -2453,6 +2672,12 @@
       bhGridVisible = !ctx.isGridVisible();
       ctx.setGridVisible(bhGridVisible);
       on = bhGridVisible;
+    } else if (activeExpId === "hydaspes" && typeof ctx.onSimParamChange === "function" && runtime) {
+      const curP = runtime.simManager.getParams("hydaspes");
+      on = !curP.strategicMap;
+      runtime.simManager.setParam("hydaspes", "strategicMap", on);
+      ctx.onSimParamChange("strategicMap", on);
+      renderExperimentPanel();
     } else if (activeExpId === "chemistry" && typeof ctx.setReactionMode === "function") {
       chemReactionActive = !chemReactionActive;
       ctx.setReactionMode(chemReactionActive);
@@ -2483,19 +2708,64 @@
     syncToolButtons();
     feedback(next ? "toggleOn" : "toggleOff", "toggle");
   });
+  if ($("tourBtn")) {
+    $("tourBtn").addEventListener("click", () => {
+      if (!runtime || typeof runtime.startTour !== "function") return;
+      if (runtime.isTourPlaying && runtime.isTourPlaying()) {
+        runtime.stopTour();
+        syncToolButtons();
+        feedback("toggleOff", "tap");
+        return;
+      }
+      const def = activeExpDef();
+      let frames = def && Array.isArray(def.tourKeyframes) ? def.tourKeyframes : null;
+      if (!frames || !frames.length) {
+        const stList = getStagesFor(activeExpId);
+        frames = stList.filter((s) => s && s.cameraPose).slice(0, 6).map((s) => ({
+          pose: {
+            pos: s.cameraPose.pos,
+            target: s.cameraPose.target || [0, 0, 0],
+            rotY: s.cameraPose.rotY || 0,
+            rotX: s.cameraPose.rotX || 0
+          },
+          durationSec: 3.4
+        }));
+      }
+      if (frames && frames.length) {
+        runtime.startTour(frames);
+        syncToolButtons();
+        showToast(prefs.language === "hi" ? "सिनेमैटिक टूर शुरू (ड्रैग करने पर रुकेगा)" : "Cinematic tour started (drag view to take over)");
+        feedback("toggleOn", "confirm");
+      }
+    });
+  }
+  if ($("freeFlyBtn")) {
+    $("freeFlyBtn").addEventListener("click", () => {
+      if (!runtime || typeof runtime.setFreeFly !== "function") return;
+      const next = !runtime.isFreeFly();
+      runtime.setFreeFly(next);
+      syncToolButtons();
+      if (next) {
+        showToast(prefs.language === "hi" ? "फ़्री-फ़्लाई सक्रिय: ड्रैग व WASD/ज़ूम से उड़ें" : "Free-Fly ON: drag look + scroll or WASD to move");
+      }
+      feedback(next ? "toggleOn" : "toggleOff", "toggle");
+    });
+  }
   if ($("speedBtn")) {
     $("speedBtn").addEventListener("click", () => {
       timelineSpeedIdx = (timelineSpeedIdx + 1) % TIMELINE_SPEEDS.length;
       const spd = TIMELINE_SPEEDS[timelineSpeedIdx];
       if (runtime) runtime.timeline.setSpeed(spd);
       syncToolButtons();
-      showToast("Playback speed: " + spd.toFixed(1) + "×");
+      showToast((prefs.language === "hi" ? "गति: " : "Playback speed: ") + spd.toFixed(1) + "×");
       feedback("select", "tap");
     });
   }
   $("backdropBtn").addEventListener("click", () => {
-    if (activeExpId === "blackhole") {
-      showToast("Space observatory uses obsidian background for contrast");
+    if (activeExpId === "blackhole" || activeExpId === "hydaspes") {
+      showToast(activeExpId === "blackhole"
+        ? "Space observatory uses obsidian background for contrast"
+        : "Historical river valley preserves atmospheric terrain lighting");
       return;
     }
     prefs.labBackdrop = prefs.labBackdrop === "light" ? "slate" : "light";
@@ -2504,10 +2774,13 @@
   });
   $("resetBtn").addEventListener("click", () => {
     clearInspectedEntity();
-    if (runtime) runtime.timeline.goToStage(getStageIndex(activeExpId));
+    if (runtime) {
+      if (typeof runtime.resetCamera === "function") runtime.resetCamera();
+      runtime.timeline.goToStage(getStageIndex(activeExpId));
+    }
     syncToolButtons();
     feedback("confirm", "tap");
-    showToast("View reset to stage framing");
+    showToast(prefs.language === "hi" ? "दृश्य मूल स्थिति पर रीसेट" : "View reset to stage framing");
   });
 
   /* ---------------------- Universal Lab Scene Setup ---------------------- */
@@ -2517,14 +2790,20 @@
     const def = activeExpDef();
     if (!def) return Promise.resolve(null);
 
+    if (typeof runtime.setLanguage === "function") runtime.setLanguage(prefs.language || "en");
+    sound.setMuted(!!prefs.muted);
+
     if (active && active.id === activeExpId && !forceRemount) {
       runtime.resize();
-      sound.setAmbience(prefs.ambienceEnabled ? (def.ambience || "none") : "none");
+      sound.setAmbience(prefs.ambienceEnabled && !labStudyOnly ? (def.ambience || "none") : "none");
       sound.setMusicActive(!!prefs.musicEnabled && !labStudyOnly);
       return Promise.resolve(runtime.getActiveContext());
     }
 
     clearInspectedEntity();
+    if ($("phaseLabel")) $("phaseLabel").textContent = loc(activeExpMeta(), "title") || "Ready";
+    if ($("vrPhase")) $("vrPhase").textContent = "READY";
+    if ($("phaseDot")) $("phaseDot").style.background = "var(--accent)";
     pausedTimeline = false;
     timelineSpeedIdx = 1;
     runtime.timeline.setSpeed(1.0);
@@ -2532,7 +2811,7 @@
 
     const host = $("viewer");
     if (host) {
-      host.classList.toggle("backdrop-slate", activeExpId === "blackhole" || prefs.labBackdrop !== "light");
+      host.classList.toggle("backdrop-slate", activeExpId === "blackhole" || activeExpId === "hydaspes" || prefs.labBackdrop !== "light");
     }
 
     return runtime.mountExperience(activeExpId, host, getStageIndex(activeExpId)).then((ctx) => {
@@ -2590,9 +2869,11 @@
         });
       }
       if (cur) {
-        $("vrCaption").textContent = cur.title;
+        $("vrCaption").textContent = loc(cur, "title");
         $("vrCaption").classList.add("show");
-        if (prefs.vrAutoNarrate) speakText("Welcome to " + activeExpMeta().title + ". Look around naturally. " + cur.voice);
+        if (prefs.vrAutoNarrate) {
+          speakText((prefs.language === "hi" ? "" : "Welcome to " + activeExpMeta().title + ". Look around naturally. ") + loc(cur, "voice"));
+        }
       }
       feedback("open", "confirm");
     } else {
@@ -2619,7 +2900,7 @@
     renderLesson();
     feedback("nav", "select");
     if (vrMode && prefs.vrAutoNarrate && stages[nextIdx]) {
-      speakText(stages[nextIdx].voice);
+      speakText(loc(stages[nextIdx], "voice"));
     }
   }
 

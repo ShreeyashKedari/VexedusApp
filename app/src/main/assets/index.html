@@ -180,6 +180,19 @@
       <rect x="5" y="11" width="14" height="9" rx="2"/>
       <path d="M8 11V8a4 4 0 0 1 8 0v3"/>
     </symbol>
+    <symbol id="i-tour" viewBox="0 0 24 24">
+      <circle cx="5" cy="18" r="2.2"/>
+      <circle cx="19" cy="6" r="2.2"/>
+      <path d="M7 17c4 0 3-11 10-11"/>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path d="M12 3l7 3v5c0 4.8-3 8.4-7 10-4-1.6-7-5.2-7-10V6z"/>
+      <path d="M12 8v8M9 12h6"/>
+    </symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24">
+      <path d="M11 5L6 9H3v6h3l5 4z"/>
+      <path d="M21 9l-6 6M15 9l6 6"/>
+    </symbol>
   </defs>
 </svg>
 
@@ -196,6 +209,7 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <button class="lang-pill" id="quickLangBtn" data-lang="en" aria-label="Switch language between English and Hindi" title="Language: English / हिन्दी">EN</button>
       <button class="icon-btn" id="quickThemeBtn" aria-label="Switch color theme" title="Toggle theme">
         <svg class="ic ic-sm" id="quickThemeIcon"><use href="#i-sun"/></svg>
       </button>
@@ -212,7 +226,7 @@
         <div class="eyebrow">YOUR WORKSPACE</div>
         <h1 class="title-xl home-greeting" id="homeGreeting">Ready to explore.</h1>
       </div>
-      <span class="badge badge-live" id="homeSubjectBadge">VEXEDUS v1.5</span>
+      <span class="badge badge-live" id="homeSubjectBadge">VEXEDUS</span>
     </div>
 
     <!-- Hero Continue Learning Card -->
@@ -319,7 +333,7 @@
   <section id="page-library" class="page" aria-label="Experience Library">
     <div class="eyebrow">LIBRARY</div>
     <h1 class="title-lg" style="margin-top:6px">Interactive Worlds</h1>
-    <p class="body-copy" style="margin-top:6px">Launch live 3D virtual labs across Biology, Physics, and Chemistry or explore planned modules.</p>
+    <p class="body-copy" style="margin-top:6px">Launch live 3D virtual labs across Biology, Physics, Chemistry, and History or explore planned modules.</p>
 
     <div class="section" style="margin-top:16px">
       <label class="search-box">
@@ -459,6 +473,8 @@
       <button class="dock-btn" id="flowBtn"><svg class="ic ic-sm"><use href="#i-flow"/></svg> <span id="flowBtnText">Flow</span></button>
       <button class="dock-btn active" id="beatBtn"><svg class="ic ic-sm"><use href="#i-pulse"/></svg> <span id="beatBtnText">Beat</span></button>
       <button class="dock-btn" id="autoBtn"><svg class="ic ic-sm"><use href="#i-rotate"/></svg> Auto</button>
+      <button class="dock-btn" id="tourBtn"><svg class="ic ic-sm"><use href="#i-tour"/></svg> <span id="tourBtnText">Tour</span></button>
+      <button class="dock-btn hide" id="freeFlyBtn"><svg class="ic ic-sm"><use href="#i-orbit"/></svg> <span id="freeFlyBtnText">Fly</span></button>
       <button class="dock-btn" id="speedBtn" title="Timeline speed"><svg class="ic ic-sm"><use href="#i-clock"/></svg> <span id="speedBtnText">1.0×</span></button>
       <button class="dock-btn" id="backdropBtn"><svg class="ic ic-sm"><use href="#i-sun"/></svg> <span id="backdropBtnText">Clinical</span></button>
       <button class="dock-btn" id="resetBtn"><svg class="ic ic-sm"><use href="#i-reset"/></svg> Reset</button>
@@ -500,6 +516,20 @@
             <strong id="narrationStatus">Audio guide ready</strong>
             <small id="narrationMeta">Sentence narration engine</small>
           </div>
+        </div>
+        <div class="narration-subbar">
+          <div class="seg-mini" id="labLangCtrl" role="group" aria-label="Narration & lesson language">
+            <button data-lang="en" class="active">English</button>
+            <button data-lang="hi">हिन्दी</button>
+          </div>
+          <div class="seg-mini" id="labVoiceSpeedCtrl" role="group" aria-label="Narration playback speed">
+            <button data-rate="0.75">0.75×</button>
+            <button data-rate="1" class="active">1×</button>
+            <button data-rate="1.25">1.25×</button>
+          </div>
+          <button class="icon-btn" id="labMuteBtn" aria-label="Mute all audio" title="Mute / Unmute audio">
+            <svg class="ic ic-sm"><use href="#i-mute"/></svg>
+          </button>
         </div>
         <p class="meta narration-preview hide" id="narrationSentencePreview"></p>
 
@@ -548,6 +578,7 @@
         <div class="eyebrow" id="expSimEyebrow">VIRTUAL EXPERIMENT</div>
         <h2 class="title-md" id="expSimTitle" style="margin-top:4px">Interactive Simulation</h2>
         <div class="telemetry-grid" id="expTelemetryGrid"></div>
+        <div class="strategic-map-card hide" id="hydStrategicMapBox"></div>
         <div id="expControls" class="exp-controls"></div>
         <div id="expTrialBox" class="exp-trial-box hide">
           <strong id="expTrialPrompt" style="display:block;font-size:0.86rem;margin-bottom:8px"></strong>
@@ -667,10 +698,21 @@
         <div class="setting-info"><strong>High-contrast borders</strong><small>Stronger surface dividers &amp; text ink</small></div>
         <button class="switch" role="switch" id="swContrast" aria-checked="false" aria-label="High-contrast borders"></button>
       </div>
+      <div class="setting-row">
+        <div class="setting-info"><strong>Narration &amp; lesson language</strong><small id="langDeviceNote">Switches spoken voice, captions &amp; guidance</small></div>
+        <div class="seg-mini" id="setLangCtrl">
+          <button data-val="en">English</button>
+          <button data-val="hi">हिन्दी</button>
+        </div>
+      </div>
     </div>
 
     <h2 class="settings-group-title">Audio Mixer &amp; Narration</h2>
     <div class="list-group">
+      <div class="setting-row">
+        <div class="setting-info"><strong>Mute all audio</strong><small>Silences SFX, ambient, music &amp; cues immediately</small></div>
+        <button class="switch" role="switch" id="swMuteAudio" aria-checked="false" aria-label="Mute all audio"></button>
+      </div>
       <div class="setting-row setting-row-stack">
         <div class="setting-info"><strong>Master volume</strong><small>Scales all sound effects, ambience &amp; music</small></div>
         <div class="range-wrap">
@@ -726,8 +768,8 @@
           <button class="btn btn-ghost btn-sm" id="testVoiceBtn">Test voice</button>
         </div>
         <div class="range-wrap">
-          <input type="range" id="rngVoiceRate" min="70" max="135" step="5" value="95" aria-label="Narration speed">
-          <span class="range-val" id="valVoiceRate">0.95×</span>
+          <input type="range" id="rngVoiceRate" min="70" max="135" step="5" value="100" aria-label="Narration speed">
+          <span class="range-val" id="valVoiceRate">1.00×</span>
         </div>
       </div>
       <div class="setting-row setting-row-stack">
@@ -758,12 +800,12 @@
         <button class="switch" role="switch" id="swMotion" aria-checked="false" aria-label="Reduced motion"></button>
       </div>
       <div class="setting-row">
-        <div class="setting-info"><strong>3D rendering quality</strong><small id="qualityDeviceNote">Scales pixel ratio &amp; shader load for Android GPU</small></div>
+        <div class="setting-info"><strong>3D rendering quality</strong><small id="qualityDeviceNote">Scales DPR, shadow maps, and instanced density</small></div>
         <div class="seg-mini" id="setQualityCtrl">
-          <button data-val="auto">Auto</button>
-          <button data-val="mobile">Mobile</button>
-          <button data-val="balanced">Bal</button>
+          <button data-val="low">Low</button>
+          <button data-val="medium">Med</button>
           <button data-val="high">High</button>
+          <button data-val="ultra">Ultra</button>
         </div>
       </div>
       <div class="setting-row">
@@ -812,10 +854,10 @@
 
     <h2 class="settings-group-title">About &amp; Device Status</h2>
     <div class="surface surface-compact">
-      <strong id="aboutVersion">VEXEDUS v1.5</strong>
+      <strong id="aboutVersion">VEXEDUS v2.0</strong>
       <p class="meta" id="aboutCapabilities" style="margin-top:6px">Checking device capabilities…</p>
       <hr class="hairline">
-      <p class="meta">Anatomy asset: BodyParts3D, © The Database Center for Life Science (CC BY 4.0). Physics &amp; Chemistry models: procedural PBR/GLSL educational simulations. 3D runtime: Three.js (MIT License).</p>
+      <p class="meta">Anatomy asset: BodyParts3D (© DBCLS, CC BY 4.0) with 11-part procedural fallback. Physics, Chemistry &amp; Battle of Hydaspes (326 BCE): procedural PBR/GLSL educational reconstructions. Voice uses on-device Android TTS / Web Speech or timed captions. 3D runtime: Three.js (MIT License).</p>
     </div>
   </section>
 </div>
@@ -924,12 +966,14 @@
 <script src="experiences/heart-experience.js"></script>
 <script src="experiences/blackhole-experience.js"></script>
 <script src="experiences/chemistry-experience.js"></script>
+<script src="experiences/hydaspes-experience.js"></script>
 <script src="neurosync/persistence.js"></script>
 <script src="neurosync/governance.js"></script>
 <script src="neurosync/learner-model.js"></script>
 <script src="neurosync/knowledge-heart.js"></script>
 <script src="neurosync/knowledge-physics.js"></script>
 <script src="neurosync/knowledge-chemistry.js"></script>
+<script src="neurosync/knowledge-history.js"></script>
 <script src="neurosync/engine.js"></script>
 <script src="app.js"></script>
 </body>
