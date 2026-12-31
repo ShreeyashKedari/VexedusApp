@@ -279,6 +279,192 @@
     }
   ];
 
+  const SKY_DOME_VERTEX = `
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `;
+
+  const SKY_DOME_FRAGMENT = `
+    precision mediump float;
+    varying vec3 vWorldPos;
+    uniform float uStorm;
+    void main() {
+      float h = clamp(normalize(vWorldPos).y, 0.0, 1.0);
+      vec3 clearHorizon = vec3(0.46, 0.56, 0.68);
+      vec3 clearZenith = vec3(0.11, 0.22, 0.40);
+      vec3 stormHorizon = vec3(0.17, 0.23, 0.31);
+      vec3 stormZenith = vec3(0.05, 0.08, 0.13);
+      vec3 hor = mix(clearHorizon, stormHorizon, uStorm);
+      vec3 zen = mix(clearZenith, stormZenith, uStorm);
+      float duskBand = exp(-abs(h - 0.05) * 14.0) * (1.0 - uStorm) * 0.42;
+      vec3 col = mix(hor, zen, pow(h, 0.52));
+      col += vec3(0.55, 0.30, 0.12) * duskBand;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  const tourKeyframes = [
+    { pose: { pos: [0.8, 2.2, 6.4], target: [2.8, 0.7, 0.4] }, durationSec: 3.8 },
+    { pose: { pos: [5.4, 2.0, 3.8], target: [2.9, 0.75, 0.4] }, durationSec: 4.0 },
+    { pose: { pos: [-1.2, 1.8, -2.6], target: [1.1, 0.65, -0.5] }, durationSec: 4.0 },
+    { pose: { pos: [0.2, 6.4, 10.6], target: [0.4, 0.2, 0.0] }, durationSec: 4.0 }
+  ];
+
+  // Autonomous ground-level cinematic sequence (alternates embedded POV, flanks, close-ups, tactical beats)
+  const cinematicSequence = [
+    {
+      id: "hyd-cue-1-valley-establish",
+      stageIndex: 0,
+      trigger: "immediate",
+      camera: { action: "establishing", target: [0.2, 0.4, 0.0], radius: 12.6, height: 4.8, startAngle: -0.45, endAngle: 0.18, durationSec: 4.8, easing: "easeInOutSine" },
+      actions: [
+        { name: "setStrategicMap", params: { enabled: false } },
+        { name: "setProgress", params: { t: 0.0 } },
+        { name: "setStorm", params: { storm: 0.35 } },
+        { name: "setElephantClip", params: { clip: "Idle" } },
+        { name: "setSoldierClip", params: { macedonian: "Idle", indian: "Idle" } },
+        { name: "setHorseClip", params: { clip: "Idle" } }
+      ],
+      narration: { mode: "stage", pauseAfterSec: 0.4 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 44
+    },
+    {
+      id: "hyd-cue-2-river-pov",
+      stageIndex: 1,
+      trigger: "after-previous",
+      camera: { action: "flyThrough", waypoints: [[-3.6, 2.2, 4.8], [-2.0, 1.15, 2.2], [-1.3, 1.35, -2.2]], target: [-1.1, 0.0, -1.6], durationSec: 5.0, easing: "easeInOutSine" },
+      actions: [{ name: "setProgress", params: { t: 0.08 } }, { name: "setStorm", params: { storm: 0.85 } }],
+      narration: { mode: "stage", pauseAfterSec: 0.35 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 44
+    },
+    {
+      id: "hyd-cue-3-armies-flank",
+      stageIndex: 2,
+      trigger: "after-previous",
+      camera: { action: "interpolate", toPos: [1.6, 2.35, 5.9], toTarget: [2.4, 0.72, 0.4], fov: 44, durationSec: 4.2, easing: "easeInOutCubic" },
+      actions: [{ name: "setProgress", params: { t: 0.16 } }, { name: "setStorm", params: { storm: 0.45 } }],
+      narration: { mode: "stage", pauseAfterSec: 0.35 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 44
+    },
+    {
+      id: "hyd-cue-4-night-crossing",
+      stageIndex: 3,
+      trigger: "after-previous",
+      camera: { action: "orbit", target: [-1.4, 0.35, -3.6], radius: 5.2, height: 2.8, startAngle: -2.2, endAngle: -0.7, durationSec: 4.8, easing: "easeInOutSine" },
+      actions: [
+        { name: "setProgress", params: { t: 0.34 } },
+        { name: "setStorm", params: { storm: 1.0 } },
+        { name: "setArrows", params: { visible: true } },
+        { name: "setSoldierClip", params: { macedonian: "March", indian: "Idle" } },
+        { name: "setHorseClip", params: { clip: "Walk" } }
+      ],
+      audio: { sfx: "warDrum", panX: -0.35 },
+      narration: { mode: "stage", pauseAfterSec: 0.4 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 46
+    },
+    {
+      id: "hyd-cue-5-mudflats-cavalry",
+      stageIndex: 4,
+      trigger: "after-previous",
+      camera: { action: "closeUp", target: [2.0, 0.5, -0.4], toPos: [3.2, 1.85, -3.2], durationSec: 4.2, easing: "easeOutCubic" },
+      actions: [
+        { name: "setProgress", params: { t: 0.50 } },
+        { name: "setStorm", params: { storm: 0.60 } },
+        { name: "setHorseClip", params: { clip: "Gallop" } },
+        { name: "setElephantClip", params: { clip: "Walk" } },
+        { name: "setSoldierClip", params: { macedonian: "March", indian: "March" } }
+      ],
+      audio: { sfx: "warHorn", panX: 0.2 },
+      narration: { mode: "stage", pauseAfterSec: 0.35 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 46
+    },
+    {
+      id: "hyd-cue-6-elephant-trumpet",
+      stageIndex: 5,
+      trigger: "after-previous",
+      camera: { action: "closeUp", target: [3.1, 0.95, 0.4], toPos: [0.65, 1.48, 2.35], durationSec: 3.8, easing: "easeInOutCubic" },
+      actions: [
+        { name: "setProgress", params: { t: 0.64 } },
+        { name: "setStorm", params: { storm: 0.25 } },
+        { name: "setElephantClip", params: { clip: "Trumpet" } },
+        { name: "setSoldierClip", params: { macedonian: "SpearBrace", indian: "Guard" } }
+      ],
+      audio: { sfx: "elephantTrumpet", panX: 0.35 },
+      narration: { mode: "stage", pauseAfterSec: 0.45 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 46
+    },
+    {
+      id: "hyd-cue-7-phalanx-clash",
+      stageIndex: 6,
+      trigger: "after-previous",
+      camera: { action: "dolly", offset: [0.35, -0.15, 0.65], target: [2.25, 0.72, 0.3], durationSec: 4.0, easing: "easeInOutCubic" },
+      actions: [
+        { name: "setProgress", params: { t: 0.74 } },
+        { name: "setStorm", params: { storm: 0.14 } },
+        { name: "setArrows", params: { visible: false } },
+        { name: "setElephantClip", params: { clip: "Charge" } },
+        { name: "setSoldierClip", params: { macedonian: "SpearBrace", indian: "Guard" } },
+        { name: "setHorseClip", params: { clip: "Gallop" } }
+      ],
+      audio: { sfx: "marchStep", panX: 0 },
+      narration: { mode: "stage", pauseAfterSec: 0.4 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 46
+    },
+    {
+      id: "hyd-cue-8-envelopment-tactical",
+      stageIndex: 7,
+      trigger: "after-previous",
+      camera: { action: "interpolate", toPos: [1.4, 7.6, 6.2], toTarget: [2.4, 0.2, 0.2], fov: 46, durationSec: 4.2, easing: "easeInOutCubic" },
+      actions: [
+        { name: "setProgress", params: { t: 0.85 } },
+        { name: "setStorm", params: { storm: 0.05 } },
+        { name: "setArrows", params: { visible: true } }
+      ],
+      audio: { sfx: "warDrum", panX: 0 },
+      narration: { mode: "stage", pauseAfterSec: 0.35 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 46
+    },
+    {
+      id: "hyd-cue-9-king-encounter",
+      stageIndex: 8,
+      trigger: "after-previous",
+      camera: { action: "interpolate", toPos: [1.5, 1.85, 3.1], toTarget: [3.2, 0.82, 0.35], fov: 42, durationSec: 4.0, easing: "easeInOutCubic" },
+      actions: [
+        { name: "setProgress", params: { t: 0.94 } },
+        { name: "setStorm", params: { storm: 0.0 } },
+        { name: "setArrows", params: { visible: false } },
+        { name: "setElephantClip", params: { clip: "Idle" } },
+        { name: "setSoldierClip", params: { macedonian: "Idle", indian: "Idle" } },
+        { name: "setHorseClip", params: { clip: "Idle" } }
+      ],
+      narration: { mode: "stage", pauseAfterSec: 0.45 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 46
+    },
+    {
+      id: "hyd-cue-10-dusk-legacy",
+      stageIndex: 9,
+      trigger: "after-previous",
+      camera: { action: "establishing", target: [0.4, 0.2, 0.0], radius: 13.8, height: 6.2, startAngle: 0.1, endAngle: 0.65, durationSec: 4.8, easing: "easeInOutSine" },
+      actions: [{ name: "setProgress", params: { t: 1.0 } }],
+      narration: { mode: "stage", pauseAfterSec: 0.5 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 46
+    }
+  ];
+
   const experienceDef = {
     id: "hydaspes",
     title: "Battle of the Hydaspes (326 BCE)",
@@ -288,18 +474,26 @@
     ambience: "hydaspes",
     orbitMode: "camera",
     neurosyncKey: "vxNeuroSyncState_history_v1",
-    minDist: 3.4,
+    minDist: 1.8,
     maxDist: 22.0,
     environment: { type: "historical-battlefield", supportsBackdropSwitch: false },
     scientificDisclosure: {
-      classification: "historical-procedural-reconstruction",
-      summary: "Symbolic 3D tactical reconstruction (procedural terrain, instanced units, stylized leaders). Not contemporary portraiture or exact archaeological scale; unit formations reflect classical secondary accounts (Arrian, Plutarch, Diodorus)."
+      classification: "historical-reconstruction-cc0-assets",
+      summary: "Educational historical reconstruction using rigged CC0 1.0 GLB characters/animals (see docs/assets-manifest.json) plus instanced formation ranks. Eastern infantry attire & commander faces are period approximations, not portraits; unit counts reflect scaled classical accounts (Arrian, Plutarch, Diodorus)."
     },
-    assets: [{ kind: "procedural-pbr", id: "hydaspes-326bce" }],
+    assets: [
+      { kind: "glb", id: "war_elephant_rig", url: "./models/war_elephant_rig.glb" },
+      { kind: "glb", id: "macedonian_hoplite_rig", url: "./models/macedonian_hoplite_rig.glb" },
+      { kind: "glb", id: "indian_warrior_rig", url: "./models/indian_warrior_rig.glb" },
+      { kind: "glb", id: "warhorse_anim", url: "./models/warhorse_anim.glb" },
+      { kind: "glb", id: "camp_tent", url: "./models/camp_tent.glb" }
+    ],
     cutawayEntityIds: ["hyd-river"],
     accentResolver() { return 0x5c4218; },
     structures,
     stages,
+    tourKeyframes,
+    cinematicSequence,
     simulation: {
       id: "hydaspes",
       title: "Timeline & Strategic Overview",
@@ -314,32 +508,66 @@
       { color: "#f59e0b", label: "Paurava (King Porus)" },
       { color: "#1d78a6", label: "Jhelum / Monsoon Mud" }
     ],
-    loadingNote: "Building 326 BCE Hydaspes river valley, glsl water, camps & instanced formations.",
+    loadingNote: "Loading rigged war elephants, ancient warriors, animated warhorses & Jhelum river valley…",
 
     mount(api) {
-      const { THREE, envRoot, root, assetMgr, interactMgr, simManager, getQualityConfig, setLabels, camera } = api;
+      const { THREE, envRoot, root, assetMgr, interactMgr, simManager, getQualityConfig, setLabels, camera, createAnimationController } = api;
 
-      api.setSceneBackground(0x1f2d3c, 16, 48);
+      api.setSceneBackground(0x1f2f40, 20, 56);
 
-      // Ambient storm light + sunlit directional shadows (balanced contrast so ground stays textured)
-      const hemi = new THREE.HemisphereLight(0xc2d8ee, 0x262d1c, 0.72);
+      // Balanced monsoon lighting so directional sunlight carves real shadow depth
+      const hemi = new THREE.HemisphereLight(0x9fb8d4, 0x222618, 0.56);
       envRoot.add(hemi);
-      const sun = new THREE.DirectionalLight(0xffe8c2, 1.15);
-      sun.position.set(10, 14, 7);
+      const sun = new THREE.DirectionalLight(0xffe0ad, 1.28);
+      sun.position.set(10, 14, 8);
       sun.castShadow = true;
       const shSz = getQualityConfig().shadowSize || 512;
       sun.shadow.mapSize.set(shSz, shSz);
       sun.shadow.camera.left = -13; sun.shadow.camera.right = 13;
       sun.shadow.camera.top = 10; sun.shadow.camera.bottom = -10;
       envRoot.add(sun);
-      const rimFill = new THREE.DirectionalLight(0x6c9cc4, 0.45);
+      const rimFill = new THREE.DirectionalLight(0x6494be, 0.42);
       rimFill.position.set(-8, 6, -9);
       envRoot.add(rimFill);
 
-      // Subtle atmospheric backdrop sky sphere
-      const skyGeo = new THREE.SphereGeometry(52, 20, 14);
-      const skyMat = new THREE.MeshBasicMaterial({ color: 0x26384a, side: THREE.BackSide, depthWrite: false });
-      envRoot.add(new THREE.Mesh(skyGeo, skyMat));
+      // Dynamic Monsoon-to-Dusk Sky Dome Shader
+      const skyMat = new THREE.ShaderMaterial({
+        vertexShader: SKY_DOME_VERTEX,
+        fragmentShader: SKY_DOME_FRAGMENT,
+        uniforms: { uStorm: { value: 0.35 } },
+        side: THREE.BackSide,
+        depthWrite: false
+      });
+      envRoot.add(new THREE.Mesh(new THREE.SphereGeometry(58, 24, 16), skyMat));
+
+      // Distant Himalayan foothills horizon silhouette ring (ground-level storytelling depth)
+      const ridgePts = 64;
+      const ridgeGeo = new THREE.CylinderGeometry(28, 30, 8.5, ridgePts, 1, true);
+      const rPos = ridgeGeo.attributes.position;
+      for (let i = 0; i < rPos.count; i++) {
+        if (rPos.getY(i) > 0) {
+          const ang = Math.atan2(rPos.getZ(i), rPos.getX(i));
+          const peak = 2.6 + Math.abs(Math.sin(ang * 5.0 + 0.6)) * 4.4 + Math.abs(Math.cos(ang * 11.0)) * 2.2 + Math.sin(ang * 17.0) * 0.65;
+          rPos.setY(i, peak);
+        } else {
+          rPos.setY(i, -3.5);
+        }
+      }
+      ridgeGeo.computeVertexNormals();
+      envRoot.add(new THREE.Mesh(
+        ridgeGeo,
+        new THREE.MeshBasicMaterial({ color: 0x1d2b3b, side: THREE.BackSide, transparent: true, opacity: 0.94, fog: true })
+      ));
+
+      // Seamless outer plains skirt (eliminates floating diorama slab edge)
+      const outerSkirt = new THREE.Mesh(
+        new THREE.RingGeometry(7.2, 34, 48),
+        new THREE.MeshStandardMaterial({ color: 0x222c1b, roughness: 0.98, metalness: 0.0 })
+      );
+      outerSkirt.rotation.x = -Math.PI / 2;
+      outerSkirt.position.y = -0.05;
+      outerSkirt.receiveShadow = true;
+      envRoot.add(outerSkirt);
 
       // Terrain helper: curved Jhelum/Hydaspes river channel along X(z)
       function riverCenterX(z) {
@@ -367,7 +595,7 @@
       }
 
       const terPBR = assetMgr.getProceduralPBRSet ? assetMgr.getProceduralPBRSet("terrain-hydaspes") : { bumpMap: assetMgr.getProceduralBumpMap("terrain") };
-      const terGeo = new THREE.PlaneGeometry(24, 16, 56, 38);
+      const terGeo = new THREE.PlaneGeometry(28, 20, 60, 42);
       terGeo.rotateX(-Math.PI / 2);
       const posAttr = terGeo.attributes.position;
       const colors = new Float32Array(posAttr.count * 3);
@@ -379,15 +607,16 @@
 
         const rx = riverCenterX(z);
         const dx = x - rx;
-        let r = 0.24, g = 0.32, b = 0.18; // rich olive steppe grass
+        // Deep linear-calibrated tones (prevent sRGB washout under ACESFilmic)
+        let r = 0.085, g = 0.135, b = 0.052; // rich olive grass
         if (Math.abs(dx) < 1.5 && y < 0.02) {
-          r = 0.19; g = 0.16; b = 0.12; // riverbed silt
+          r = 0.065; g = 0.052; b = 0.036; // dark riverbed silt
         } else if (dx > 1.2 && dx < 3.4) {
-          r = 0.24; g = 0.19; b = 0.13; // monsoon soaked mudflats
+          r = 0.115; g = 0.082; b = 0.048; // monsoon soaked mudflats
         } else if (x < -4.5) {
-          r = 0.22; g = 0.27; b = 0.17; // west camp ridge
+          r = 0.072; g = 0.105; b = 0.046; // west camp ridge
         } else if (x > 2.8) {
-          r = 0.33; g = 0.32; b = 0.19; // sandy eastern plain
+          r = 0.135; g = 0.125; b = 0.058; // warm eastern Karri plain
         }
         colors[i * 3] = r; colors[i * 3 + 1] = g; colors[i * 3 + 2] = b;
       }
@@ -398,10 +627,10 @@
         terGeo,
         new THREE.MeshStandardMaterial({
           vertexColors: true,
-          roughness: 0.92,
-          metalness: 0.02,
+          roughness: 0.96,
+          metalness: 0.0,
           bumpMap: terPBR.bumpMap || null,
-          bumpScale: 0.03,
+          bumpScale: 0.04,
           roughnessMap: terPBR.roughnessMap || null
         })
       );
@@ -432,18 +661,20 @@
       root.add(waterMesh);
       interactMgr.registerEntity("hyd-river", waterMesh, ENTITY_META["hyd-river"]);
 
-      // Instanced Ancient Riverside Trees & Shrubs
+      // Instanced Ancient Riverside Trees (organic 2-tier broadleaf clusters, zero cones)
       const maxTrees = 54;
-      const trunkGeo = new THREE.CylinderGeometry(0.06, 0.09, 0.42, 7);
-      const canopyGeo = new THREE.ConeGeometry(0.28, 0.72, 7);
-      const trunkInst = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.9 }), maxTrees);
-      const canopyInst = new THREE.InstancedMesh(canopyGeo, new THREE.MeshStandardMaterial({ color: 0x35582f, roughness: 0.85 }), maxTrees);
+      const trunkGeo = new THREE.CylinderGeometry(0.055, 0.095, 0.46, 7);
+      const canopyGeo = new THREE.DodecahedronGeometry(0.32, 0);
+      const canopyTopGeo = new THREE.DodecahedronGeometry(0.22, 0);
+      const trunkInst = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x543822, roughness: 0.92 }), maxTrees);
+      const canopyInst = new THREE.InstancedMesh(canopyGeo, new THREE.MeshStandardMaterial({ color: 0x2f5328, roughness: 0.86 }), maxTrees);
+      const canopyTopInst = new THREE.InstancedMesh(canopyTopGeo, new THREE.MeshStandardMaterial({ color: 0x456b34, roughness: 0.82 }), maxTrees);
       canopyInst.castShadow = true;
+      canopyTopInst.castShadow = true;
       const tMat4 = new THREE.Matrix4();
       const tPosV = new THREE.Vector3();
       const tQ = new THREE.Quaternion();
       const tSc = new THREE.Vector3();
-      const treeCoords = [];
       for (let i = 0; i < maxTrees; i++) {
         // Cluster around northern wooded island & western/eastern hill edges
         const isIsland = i < 16;
@@ -452,143 +683,162 @@
           : (i % 2 === 0 ? -7.2 - (i % 5) * 0.7 : 7.6 + (i % 4) * 0.65);
         const z = isIsland ? (-4.6 + Math.sin(i * 1.4) * 0.65) : (-6.4 + (i * 0.34) % 12.8);
         const y = terrainHeight(x, z);
-        const sc = 0.75 + (i % 4) * 0.18;
-        treeCoords.push({ x, y, z, sc });
-        tPosV.set(x, y + 0.2 * sc, z); tSc.setScalar(sc);
+        const sc = 0.78 + (i % 4) * 0.2;
+        tQ.setFromEuler(new THREE.Euler(0, i * 1.1, 0));
+        tPosV.set(x, y + 0.22 * sc, z); tSc.set(sc, sc, sc);
         tMat4.compose(tPosV, tQ, tSc);
         trunkInst.setMatrixAt(i, tMat4);
-        tPosV.set(x, y + 0.62 * sc, z);
+        tPosV.set(x, y + 0.56 * sc, z); tSc.set(sc * 1.15, sc * 0.72, sc * 1.12);
         tMat4.compose(tPosV, tQ, tSc);
         canopyInst.setMatrixAt(i, tMat4);
+        tPosV.set(x + 0.1 * sc, y + 0.78 * sc, z - 0.08 * sc); tSc.set(sc * 0.92, sc * 0.75, sc * 0.92);
+        tMat4.compose(tPosV, tQ, tSc);
+        canopyTopInst.setMatrixAt(i, tMat4);
       }
       trunkInst.instanceMatrix.needsUpdate = true;
       canopyInst.instanceMatrix.needsUpdate = true;
+      canopyTopInst.instanceMatrix.needsUpdate = true;
       const qCfg = getQualityConfig();
       const treeCount = Math.min(maxTrees, qCfg.tier === "low" ? 24 : maxTrees);
       trunkInst.count = treeCount;
       canopyInst.count = treeCount;
-      root.add(trunkInst, canopyInst);
+      canopyTopInst.count = treeCount;
+      root.add(trunkInst, canopyInst, canopyTopInst);
 
-      // Camp Tents & Wind-Swaying Standards
+      // Camp Tents (upgraded to CC0 camp_tent.glb) + Wind-Swaying Standards + Decoy Campfires
       const banners = [];
-      const addCamp = (baseX, baseZ, tentHex, bannerHex, count) => {
-        const tGeo = new THREE.ConeGeometry(0.32, 0.36, 5);
-        const tMat = new THREE.MeshStandardMaterial({ color: tentHex, roughness: 0.8 });
+      const campFires = [];
+      const tentAnchors = [];
+      const addCampMeta = (baseX, baseZ, bannerHex, count, hasFire) => {
         const bMat = new THREE.MeshStandardMaterial({ color: bannerHex, side: THREE.DoubleSide, roughness: 0.55 });
         const pMat = new THREE.MeshStandardMaterial({ color: 0xb99d6b, metalness: 0.35, roughness: 0.45 });
         for (let i = 0; i < count; i++) {
-          const x = baseX + ((i % 2) - 0.5) * 0.95;
-          const z = baseZ + (Math.floor(i / 2) - 1.5) * 0.95;
-          const y = terrainHeight(x, z);
-          const tent = new THREE.Mesh(tGeo, tMat);
-          tent.position.set(x, y + 0.17, z);
-          tent.castShadow = true;
-          root.add(tent);
+          const x = baseX + ((i % 2) - 0.5) * 1.45;
+          const z = baseZ + (Math.floor(i / 2) - 1.0) * 1.45;
+          tentAnchors.push({ x, y: terrainHeight(x, z), z, rotY: baseX < 0 ? 1.3 : -1.8, isWest: baseX < 0 });
         }
-        // Tall camp command banner
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.1, 8), pMat);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 1.45, 8), pMat);
         const by = terrainHeight(baseX, baseZ);
-        pole.position.set(baseX, by + 0.55, baseZ);
-        const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.24, 4, 2), bMat);
-        cloth.position.set(baseX + 0.21, by + 0.95, baseZ);
+        pole.position.set(baseX, by + 0.72, baseZ);
+        const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.30, 4, 2), bMat);
+        cloth.position.set(baseX + 0.27, by + 1.24, baseZ);
         root.add(pole, cloth);
         banners.push({ cloth, baseX, baseZ, by });
+        if (hasFire) {
+          const fy = terrainHeight(baseX + 1.1, baseZ - 0.2);
+          const fireLight = new THREE.PointLight(0xff8c38, 1.4, 5.5);
+          fireLight.position.set(baseX + 1.1, fy + 0.42, baseZ - 0.2);
+          const ember = new THREE.Mesh(
+            new THREE.ConeGeometry(0.11, 0.28, 7),
+            new THREE.MeshBasicMaterial({ color: 0xffa842, transparent: true, opacity: 0.9 })
+          );
+          ember.position.set(baseX + 1.1, fy + 0.14, baseZ - 0.2);
+          root.add(fireLight, ember);
+          campFires.push({ light: fireLight, ember, baseY: fy + 0.14 });
+        }
       };
-      addCamp(-5.8, 1.8, 0xc7d2de, 0x2f74c0, 6);  // Macedonian decoy west camp
-      addCamp(6.6, 0.6, 0xd9b382, 0xd97706, 6);   // Paurava royal east camp
+      addCampMeta(-8.8, 2.2, 0x2f74c0, 4, true);   // Macedonian decoy west camp (clear of phalanx!)
+      addCampMeta(9.0, 1.0, 0xd97706, 4, true);    // Paurava royal east camp (clear of infantry!)
 
-      // ---- Instanced Army Formations ----
-      // 1. Macedonian Phalanx (48 soldiers + 48 tall sarissa pikes)
-      const phCount = 48;
-      const phBodyInst = new THREE.InstancedMesh(
-        new THREE.CylinderGeometry(0.09, 0.11, 0.34, 8),
-        new THREE.MeshStandardMaterial({ color: 0x3b82f6, metalness: 0.35, roughness: 0.45 }),
-        phCount
-      );
+      // ---- Hero Rigged GLB Groups (animated via Three.js AnimationMixer — zero primitive stand-ins!) ----
+      const elephantCtrls = [];
+      const macSoldierCtrls = [];
+      const indSoldierCtrls = [];
+      const horseCtrls = [];
+      const heroElephants = [];
+      const heroMacSoldiers = [];
+      const heroIndSoldiers = [];
+      const heroHorses = [];
+      const heroGroupsRoot = new THREE.Group();
+      const macPhalanxGroup = new THREE.Group();
+      const cavWingGroup = new THREE.Group();
+      const indInfantryGroup = new THREE.Group();
+      root.add(heroGroupsRoot, macPhalanxGroup, cavWingGroup, indInfantryGroup);
+
+      function enableShadowsOn(obj) {
+        obj.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = true;
+            o.receiveShadow = true;
+          }
+        });
+      }
+
+      // Slender bronze-tipped sarissa pikes rising over the real Macedonian hoplite phalanx
+      const phCount = 10;
       const phPikeInst = new THREE.InstancedMesh(
-        new THREE.CylinderGeometry(0.014, 0.018, 0.92, 6),
-        new THREE.MeshStandardMaterial({ color: 0xd9c28a, metalness: 0.55, roughness: 0.3 }),
+        new THREE.CylinderGeometry(0.011, 0.015, 1.55, 6),
+        new THREE.MeshStandardMaterial({ color: 0x9c8252, metalness: 0.32, roughness: 0.48 }),
         phCount
       );
-      phBodyInst.castShadow = true;
-      root.add(phBodyInst, phPikeInst);
-      interactMgr.registerEntity("hyd-macedonian-phalanx", phBodyInst, ENTITY_META["hyd-macedonian-phalanx"]);
+      phPikeInst.castShadow = true;
+      root.add(phPikeInst);
+      interactMgr.registerEntity("hyd-macedonian-phalanx", macPhalanxGroup, ENTITY_META["hyd-macedonian-phalanx"]);
+      interactMgr.registerEntity("hyd-companion-cavalry", cavWingGroup, ENTITY_META["hyd-companion-cavalry"]);
 
-      // 2. Companion Cavalry (24 riders flanking wide)
-      const cavCount = 24;
-      const cavInst = new THREE.InstancedMesh(
-        new THREE.BoxGeometry(0.18, 0.26, 0.42),
-        new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.4, roughness: 0.38 }),
-        cavCount
-      );
-      cavInst.castShadow = true;
-      root.add(cavInst);
-      interactMgr.registerEntity("hyd-companion-cavalry", cavInst, ENTITY_META["hyd-companion-cavalry"]);
+      // Multi-part ancient timber War Chariots on southern eastern mudflat (clear of elephant/phalanx clash)
+      const chariotsGroup = new THREE.Group();
+      const charWoodMat = new THREE.MeshStandardMaterial({ color: 0x4b2e19, roughness: 0.78, metalness: 0.08 });
+      const charBronzeMat = new THREE.MeshStandardMaterial({ color: 0x6b4e2b, roughness: 0.52, metalness: 0.45 });
+      const charWheelMat = new THREE.MeshStandardMaterial({ color: 0x3b2414, roughness: 0.80, metalness: 0.22 });
+      const chariotUnits = [];
+      const charCount = 4;
+      for (let i = 0; i < charCount; i++) {
+        const ch = new THREE.Group();
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.05, 0.34), charWoodMat);
+        deck.position.y = 0.17;
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.34), charBronzeMat);
+        rail.position.set(-0.21, 0.30, 0);
+        const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.03), charWoodMat);
+        sideL.position.set(-0.06, 0.26, -0.16);
+        const sideR = sideL.clone(); sideR.position.z = 0.16;
+        const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.52, 6), charBronzeMat);
+        axle.rotation.x = Math.PI / 2; axle.position.set(0, 0.15, 0);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.56, 6), charWoodMat);
+        pole.rotation.z = Math.PI / 2; pole.position.set(-0.46, 0.19, 0);
+        const yoke = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.34, 6), charBronzeMat);
+        yoke.rotation.x = Math.PI / 2; yoke.position.set(-0.72, 0.20, 0);
+        [-0.22, 0.22].forEach((wz) => {
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.02, 6, 14), charWheelMat);
+          rim.position.set(0, 0.15, wz);
+          const spokeA = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.28, 0.016), charWoodMat);
+          spokeA.position.set(0, 0.15, wz);
+          const spokeB = spokeA.clone(); spokeB.rotation.z = Math.PI / 2;
+          ch.add(rim, spokeA, spokeB);
+        });
+        ch.add(deck, rail, sideL, sideR, axle, pole, yoke);
+        enableShadowsOn(ch);
+        chariotsGroup.add(ch);
+        chariotUnits.push(ch);
+      }
+      root.add(chariotsGroup);
+      interactMgr.registerEntity("hyd-indian-chariots", chariotsGroup, ENTITY_META["hyd-indian-chariots"]);
 
-      // 3. Paurava Indian Infantry (48 grounded infantry + shields)
-      const indCount = 48;
-      const indInst = new THREE.InstancedMesh(
-        new THREE.CylinderGeometry(0.09, 0.11, 0.34, 8),
-        new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.65 }),
-        indCount
-      );
-      indInst.castShadow = true;
-      root.add(indInst);
-
-      // 4. Paurava War Chariots on Eastern Mudflats (8 wheeled frames)
-      const charCount = 8;
-      const charInst = new THREE.InstancedMesh(
-        new THREE.BoxGeometry(0.32, 0.22, 0.44),
-        new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.55, metalness: 0.2 }),
-        charCount
-      );
-      charInst.castShadow = true;
-      root.add(charInst);
-      interactMgr.registerEntity("hyd-indian-chariots", charInst, ENTITY_META["hyd-indian-chariots"]);
-
-      // 5. Multi-Part Stylized War Elephants (8 beasts rendered as 4 synchronized InstancedMesh parts)
-      const elCount = 8;
-      const elGreyMat = new THREE.MeshStandardMaterial({ color: 0x5d646b, roughness: 0.82 });
-      const elIvoryMat = new THREE.MeshStandardMaterial({ color: 0xf4ead5, roughness: 0.4 });
-      const elClothMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 });
-      const elBodyInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 12, 10), elGreyMat, elCount);
-      const elHeadInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 10, 8), elGreyMat, elCount);
-      const elTuskInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.045, 0.28, 6), elIvoryMat, elCount);
-      const elHowdahInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 0.16, 0.26), elClothMat, elCount);
-      elBodyInst.castShadow = true;
-      root.add(elBodyInst, elHeadInst, elTuskInst, elHowdahInst);
-      interactMgr.registerEntity("hyd-indian-elephants", elBodyInst, ENTITY_META["hyd-indian-elephants"]);
-
-      // 6. Leader Focal Silhouettes: Alexander on Bucephalus & King Porus on Royal Elephant
+      // Anchor groups for Alexander & King Porus (populated with real GLB warhorse & royal war elephant)
       const alexGroup = new THREE.Group();
-      const alexSteed = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.30, 0.52), new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.55 }));
-      alexSteed.position.y = 0.22;
-      const alexRider = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.36, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.45, roughness: 0.35 }));
-      alexRider.position.set(0, 0.50, 0);
-      const alexCrest = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 8), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.65, roughness: 0.25 }));
-      alexCrest.position.set(0, 0.72, 0);
-      alexGroup.add(alexSteed, alexRider, alexCrest);
+      const alexCrest = new THREE.Mesh(
+        new THREE.RingGeometry(0.42, 0.48, 24),
+        new THREE.MeshBasicMaterial({ color: 0x38cfc4, side: THREE.DoubleSide, transparent: true, opacity: 0.62 })
+      );
+      alexCrest.rotation.x = -Math.PI / 2;
+      alexCrest.position.y = 0.04;
+      alexGroup.add(alexCrest);
       root.add(alexGroup);
       interactMgr.registerEntity("hyd-alexander", alexGroup, ENTITY_META["hyd-alexander"]);
 
       const porusGroup = new THREE.Group();
-      const rElBody = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 12), elGreyMat);
-      rElBody.scale.set(1.0, 0.92, 1.32);
-      rElBody.position.y = 0.36;
-      const rElHead = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), elGreyMat);
-      rElHead.position.set(-0.34, 0.42, 0);
-      const rHowdah = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.34), new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.4, roughness: 0.4 }));
-      rHowdah.position.set(0, 0.70, 0);
-      const porusFigure = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.42, 10), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f, emissiveIntensity: 0.35, roughness: 0.4 }));
-      porusFigure.position.set(0, 0.94, 0);
-      const porusBeacon = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.52, 24), new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.55 }));
+      const porusBeacon = new THREE.Mesh(
+        new THREE.RingGeometry(0.68, 0.76, 28),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.68 })
+      );
       porusBeacon.rotation.x = -Math.PI / 2;
       porusBeacon.position.y = 0.04;
-      porusGroup.add(rElBody, rElHead, rHowdah, porusFigure, porusBeacon);
+      porusGroup.add(porusBeacon);
       root.add(porusGroup);
       interactMgr.registerEntity("hyd-porus", porusGroup, ENTITY_META["hyd-porus"]);
+      interactMgr.registerEntity("hyd-indian-elephants", heroGroupsRoot, ENTITY_META["hyd-indian-elephants"]);
 
-      // Tactical Strategic Arrow Paths (glowing splines illuminated in Night Crossing & Strategic Map)
+      // Tactical Strategic Arrow Paths (illuminated during Night Crossing & Strategic Map)
       const arrowGroup = new THREE.Group();
       const crossingArc = new THREE.CatmullRomCurve3([
         new THREE.Vector3(-4.2, 0.45, 1.4),
@@ -598,7 +848,6 @@
         new THREE.Vector3(1.1, 0.35, -1.6)
       ]);
       arrowGroup.add(new THREE.Mesh(new THREE.TubeGeometry(crossingArc, 44, 0.06, 8, false), new THREE.MeshBasicMaterial({ color: 0x38cfc4, transparent: true, opacity: 0.85 })));
-
       const flankArc = new THREE.CatmullRomCurve3([
         new THREE.Vector3(1.2, 0.35, -2.2),
         new THREE.Vector3(4.6, 0.45, -1.8),
@@ -609,11 +858,11 @@
       arrowGroup.visible = false;
       root.add(arrowGroup);
 
-      // Instanced Rain Streaks for Monsoon Stages
+      // Instanced Rain Streaks for Monsoon Stages (subtle atmospheric streaks)
       const maxRain = 360;
       const rainInst = new THREE.InstancedMesh(
-        new THREE.CylinderGeometry(0.008, 0.008, 0.65, 4),
-        new THREE.MeshBasicMaterial({ color: 0xaad4ff, transparent: true, opacity: 0.42, depthWrite: false }),
+        new THREE.CylinderGeometry(0.0045, 0.0045, 0.55, 4),
+        new THREE.MeshBasicMaterial({ color: 0xb8d4f0, transparent: true, opacity: 0.26, depthWrite: false }),
         maxRain
       );
       const rainState = [];
@@ -627,249 +876,415 @@
       rainInst.count = Math.min(maxRain, qCfg.tier === "low" ? 120 : 280);
       envRoot.add(rainInst);
 
-      // Helper: interpolate army formation positions smoothly along battle timeline t in [0..1]
       const mPos = new THREE.Vector3();
       const mQ = new THREE.Quaternion();
       const mSc = new THREE.Vector3();
       const mMat = new THREE.Matrix4();
-      const pikeRotQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.45, 0, 0));
+      const pikeRotQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.32, 0, -0.46));
+      const rainQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.22));
 
       let currentProgressT = 0;
       let currentStorm = 0.35;
       let strategicMapMode = false;
+      let activeElClip = "Idle";
+      let activeMacClip = "Idle";
+      let activeIndClip = "Idle";
+      let activeHorseClip = "Idle";
+
+      function setClipOnAll(ctrls, clipName) {
+        for (let i = 0; i < ctrls.length; i++) {
+          ctrls[i].crossFadeTo(clipName, 0.32, { loop: true });
+        }
+      }
+
+      function applyStageClips(t) {
+        if (t < 0.25) {
+          activeElClip = "Idle"; activeMacClip = "Idle"; activeIndClip = "Idle"; activeHorseClip = "Idle";
+        } else if (t < 0.48) {
+          activeElClip = "Idle"; activeMacClip = "March"; activeIndClip = "Idle"; activeHorseClip = "Walk";
+        } else if (t < 0.60) {
+          activeElClip = "Walk"; activeMacClip = "March"; activeIndClip = "March"; activeHorseClip = "Gallop";
+        } else if (t < 0.70) {
+          activeElClip = "Trumpet"; activeMacClip = "SpearBrace"; activeIndClip = "Guard"; activeHorseClip = "Gallop";
+        } else if (t < 0.88) {
+          activeElClip = "Charge"; activeMacClip = "SpearBrace"; activeIndClip = "Guard"; activeHorseClip = "Gallop";
+        } else {
+          activeElClip = "Idle"; activeMacClip = "Idle"; activeIndClip = "Idle"; activeHorseClip = "Idle";
+        }
+        setClipOnAll(elephantCtrls, activeElClip);
+        setClipOnAll(macSoldierCtrls, activeMacClip);
+        setClipOnAll(indSoldierCtrls, activeIndClip);
+        setClipOnAll(horseCtrls, activeHorseClip);
+      }
 
       function updateFormations(t) {
-        // Phalanx anchor: west camp (0..0.2) -> northern island (0.35) -> eastern north plain (0.55) -> clash (0.75..1.0)
         const lerp = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
         let phX = -4.6, phZ = 0.6;
         if (t < 0.35) {
           const k = t / 0.35;
-          phX = lerp(-4.8, -1.6, k);
-          phZ = lerp(0.8, -4.4, k);
+          phX = lerp(-4.8, -1.6, k); phZ = lerp(0.8, -4.4, k);
         } else if (t < 0.65) {
           const k = (t - 0.35) / 0.30;
-          phX = lerp(-1.6, 0.75, k);
-          phZ = lerp(-4.4, -0.7, k);
+          phX = lerp(-1.6, 0.85, k); phZ = lerp(-4.4, -0.45, k);
         } else {
           const k = (t - 0.65) / 0.35;
-          phX = lerp(0.75, 1.55, k);
-          phZ = lerp(-0.7, 0.25, k);
+          phX = lerp(0.85, 1.55, k); phZ = lerp(-0.45, 0.25, k);
         }
 
-        for (let i = 0; i < phCount; i++) {
-          const row = Math.floor(i / 12);
-          const col = i % 12;
-          const x = phX + (col - 5.5) * 0.24;
-          const z = phZ + (row - 1.5) * 0.24;
+        // 2 staggered ranks of real rigged Macedonian Hoplites + slender bronze-tipped sarissa pikes
+        for (let i = 0; i < heroMacSoldiers.length; i++) {
+          const row = Math.floor(i / 5);
+          const col = i % 5;
+          const x = phX + 0.50 - row * 0.62;
+          const z = phZ + (col - 2) * 0.58 + row * 0.24;
           const y = terrainHeight(x, z);
-          mPos.set(x, y + 0.17, z); mQ.identity(); mSc.setScalar(1);
-          mMat.compose(mPos, mQ, mSc);
-          phBodyInst.setMatrixAt(i, mMat);
+          const h = heroMacSoldiers[i];
+          h.position.set(x, y, z);
+          h.rotation.y = Math.PI / 2;
 
-          mPos.set(x, y + 0.44, z + 0.16); mMat.compose(mPos, pikeRotQ, mSc);
-          phPikeInst.setMatrixAt(i, mMat);
+          if (i < phCount) {
+            mPos.set(x + 0.28, y + 0.72, z + 0.08);
+            mSc.setScalar(1);
+            mMat.compose(mPos, pikeRotQ, mSc);
+            phPikeInst.setMatrixAt(i, mMat);
+          }
         }
-        phBodyInst.instanceMatrix.needsUpdate = true;
         phPikeInst.instanceMatrix.needsUpdate = true;
 
-        // Companion Cavalry flank sweep around Porus's left wing
-        let cavX = -5.1, cavZ = -0.8;
+        // Companion Cavalry flank sweep (real animated Quaternius warhorses)
+        let cavX = -5.4, cavZ = -1.8;
         if (t < 0.35) {
           const k = t / 0.35;
-          cavX = lerp(-5.1, -0.8, k); cavZ = lerp(-0.8, -4.8, k);
+          cavX = lerp(-5.4, -0.8, k); cavZ = lerp(-1.8, -4.7, k);
         } else if (t < 0.65) {
           const k = (t - 0.35) / 0.30;
-          cavX = lerp(-0.8, 3.8, k); cavZ = lerp(-4.8, -1.9, k);
+          cavX = lerp(-0.8, 3.8, k); cavZ = lerp(-4.7, -2.5, k);
         } else {
           const k = (t - 0.65) / 0.35;
-          cavX = lerp(3.8, 4.9, k * 0.6); cavZ = lerp(-1.9, 1.3, k);
+          cavX = lerp(3.8, 5.2, k * 0.6); cavZ = lerp(-2.5, -1.6, k);
         }
-        for (let i = 0; i < cavCount; i++) {
-          const x = cavX + ((i % 6) - 2.5) * 0.34;
-          const z = cavZ + (Math.floor(i / 6) - 1.5) * 0.34;
-          const y = terrainHeight(x, z);
-          mPos.set(x, y + 0.14, z); mQ.identity(); mSc.setScalar(1);
-          mMat.compose(mPos, mQ, mSc);
-          cavInst.setMatrixAt(i, mMat);
+        for (let i = 0; i < heroHorses.length; i++) {
+          const h = heroHorses[i];
+          const x = cavX - 0.45 - (i % 2) * 0.72;
+          const z = cavZ + (i - 1) * 0.78;
+          h.position.set(x, terrainHeight(x, z), z);
+          h.rotation.y = Math.PI / 2;
         }
-        cavInst.instanceMatrix.needsUpdate = true;
 
-        // Alexander hero silhouette tracks leading edge of Companion Cavalry
-        const ax = cavX - 0.6;
-        const az = cavZ + 0.5;
-        alexGroup.position.set(ax, terrainHeight(ax, az), az);
-        // If stage >= 9 (t >= 0.9), Alexander approaches center Porus for diplomatic greeting
+        // Alexander hero marker leads Companion wing (approaches Porus at dusk t >= 0.9)
+        const ax = cavX + 0.38;
+        const az = cavZ + 0.15;
         if (t >= 0.9) {
           const mk = (t - 0.9) / 0.1;
-          const mx = lerp(ax, 2.3, mk);
-          const mz = lerp(az, 0.2, mk);
+          const mx = lerp(ax, 2.35, mk);
+          const mz = lerp(az, 0.35, mk);
           alexGroup.position.set(mx, terrainHeight(mx, mz), mz);
+          alexGroup.rotation.y = Math.PI / 2;
+        } else {
+          alexGroup.position.set(ax, terrainHeight(ax, az), az);
+          alexGroup.rotation.y = Math.PI / 2;
         }
 
-        // Indian War Elephants: eastern bank camp (t < 0.45) -> firm Karri plain center (0.6..0.75) -> slight compress
-        const elX = t < 0.5 ? lerp(4.2, 3.4, t / 0.5) : lerp(3.4, 2.75, Math.min(1, (t - 0.5) / 0.3));
-        const elZ = lerp(1.1, 0.35, Math.min(1, t / 0.65));
-        for (let i = 0; i < elCount; i++) {
-          const row = i % 2;
-          const col = Math.floor(i / 2);
-          const x = elX + row * 0.68;
-          const z = elZ + (col - 1.5) * 0.85;
-          const y = terrainHeight(x, z);
-
-          mPos.set(x, y + 0.28, z); mQ.identity(); mSc.set(1.0, 0.92, 1.3);
-          mMat.compose(mPos, mQ, mSc); elBodyInst.setMatrixAt(i, mMat);
-
-          mPos.set(x - 0.24, y + 0.34, z); mSc.setScalar(1);
-          mMat.compose(mPos, mQ, mSc); elHeadInst.setMatrixAt(i, mMat);
-
-          mPos.set(x - 0.40, y + 0.26, z); mSc.setScalar(1);
-          mMat.compose(mPos, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 1.2)), mSc);
-          elTuskInst.setMatrixAt(i, mMat);
-
-          mPos.set(x + 0.02, y + 0.54, z); mSc.setScalar(1);
-          mMat.compose(mPos, mQ, mSc); elHowdahInst.setMatrixAt(i, mMat);
+        // Paurava War Elephants advancing across eastern Karri plain facing West (-X)
+        const elX = t < 0.5 ? lerp(4.4, 3.65, t / 0.5) : lerp(3.65, 3.15, Math.min(1, (t - 0.5) / 0.3));
+        const elZ = lerp(0.8, 0.35, Math.min(1, t / 0.65));
+        for (let i = 0; i < heroElephants.length; i++) {
+          const e = heroElephants[i];
+          const x = elX + (i === 1 ? -0.18 : 0.28);
+          const z = elZ + (i - 1) * 1.65;
+          e.position.set(x, terrainHeight(x, z), z);
+          e.rotation.y = -Math.PI / 2;
         }
-        elBodyInst.instanceMatrix.needsUpdate = true;
-        elHeadInst.instanceMatrix.needsUpdate = true;
-        elTuskInst.instanceMatrix.needsUpdate = true;
-        elHowdahInst.instanceMatrix.needsUpdate = true;
 
-        // King Porus royal mount directly behind central elephants
-        const px = elX + 1.05;
+        // King Porus royal elephant directly commanding behind central beasts
+        const px = elX + 1.45;
         const pz = elZ;
         porusGroup.position.set(px, terrainHeight(px, pz), pz);
+        porusGroup.rotation.y = -Math.PI / 2;
 
-        // Indian Infantry behind elephants
-        for (let i = 0; i < indCount; i++) {
-          const row = Math.floor(i / 12);
-          const col = i % 12;
-          const x = px + 0.8 + row * 0.28;
-          const z = elZ + (col - 5.5) * 0.30;
-          const y = terrainHeight(x, z);
-          mPos.set(x, y + 0.17, z); mQ.identity(); mSc.setScalar(1);
-          mMat.compose(mPos, mQ, mSc); indInst.setMatrixAt(i, mMat);
+        // 2 staggered ranks of real rigged Paurava/Indian Warriors cleanly behind Porus & flanks
+        for (let i = 0; i < heroIndSoldiers.length; i++) {
+          const row = Math.floor(i / 5);
+          const col = i % 5;
+          const x = px + 1.15 + row * 0.65;
+          const z = elZ + (col - 2) * 0.72 + row * 0.25;
+          const w = heroIndSoldiers[i];
+          w.position.set(x, terrainHeight(x, z), z);
+          w.rotation.y = -Math.PI / 2;
         }
-        indInst.instanceMatrix.needsUpdate = true;
 
-        // Chariots on wet northern mudflats (stalled after stage 5)
-        const chZ = t < 0.4 ? lerp(2.2, 0.2, t / 0.4) : 0.2;
-        for (let i = 0; i < charCount; i++) {
-          const x = 1.85 + (i % 2) * 0.65;
-          const z = chZ + (Math.floor(i / 2) - 1.5) * 0.72;
-          const y = terrainHeight(x, z);
-          mPos.set(x, y + 0.12, z); mQ.identity(); mSc.setScalar(1);
-          mMat.compose(mPos, mQ, mSc); charInst.setMatrixAt(i, mMat);
+        // Multi-part dark timber war chariots on southern mudflat (clear of infantry clash!)
+        const chX = t < 0.4 ? lerp(3.1, 2.55, t / 0.4) : 2.55;
+        for (let i = 0; i < chariotUnits.length; i++) {
+          const x = chX + (i % 2) * 1.15;
+          const z = 3.05 + Math.floor(i / 2) * 1.05;
+          chariotUnits[i].position.set(x, terrainHeight(x, z), z);
+          chariotUnits[i].rotation.y = 0.08 * (i % 2 ? -1 : 1);
         }
-        charInst.instanceMatrix.needsUpdate = true;
       }
 
-      updateFormations(0);
-
       setLabels([
-        { id: "hyd-river", title: "HYDASPES (JHELUM)", titleHi: "झेलम नदी", sub: "Monsoon flood barrier", subHi: "मानसून बाढ़ अवरोध", labelPos: [-2.4, 2.2, 0.5], anchorPos: [-1.4, -0.1, 0.5], color: "#56a0f5", scale: [1.55, 0.36, 1], dotSize: 0.08 },
-        { id: "hyd-macedonian-phalanx", title: "MACEDONIAN PHALANX", titleHi: "मकदूनियाई फ़ैलेन्क्स", sub: "Long sarissa infantry", subHi: "लंबे भालेदार सैनिक", labelPos: [-0.8, 2.3, -2.0], anchorPos: [0.6, 0.35, -1.2], color: "#3b82f6", scale: [1.55, 0.36, 1], dotSize: 0.08 },
-        { id: "hyd-companion-cavalry", title: "COMPANION CAVALRY", titleHi: "कंपैनियन घुड़सवार", sub: "Flanking wing", subHi: "पार्श्व हमलावर दल", labelPos: [4.2, 2.2, -2.6], anchorPos: [3.2, 0.35, -2.0], color: "#60a5fa", scale: [1.55, 0.36, 1], dotSize: 0.08 },
-        { id: "hyd-indian-elephants", title: "WAR ELEPHANTS", titleHi: "पौरव गज-सेना", sub: "Center anchor line", subHi: "केंद्रीय रक्षा दीवार", labelPos: [3.2, 2.5, 1.5], anchorPos: [3.2, 0.65, 0.4], color: "#f59e0b", scale: [1.55, 0.36, 1], dotSize: 0.08 },
-        { id: "hyd-indian-chariots", title: "WAR CHARIOTS", titleHi: "युद्ध रथ", sub: "Slowed by wet mud", subHi: "गीली मिट्टी में धीमे", labelPos: [2.4, 1.9, 2.6], anchorPos: [2.0, 0.25, 1.2], color: "#fb923c", scale: [1.55, 0.36, 1], dotSize: 0.08 },
-        { id: "hyd-alexander", title: "ALEXANDER (SIKANDAR)", titleHi: "सिकंदर (प्रतीकात्मक)", sub: "Strike wing commander", subHi: "पार्श्व सेनापति", labelPos: [1.2, 2.6, -0.6], anchorPos: [1.2, 0.65, -1.6], color: "#38cfc4", scale: [1.65, 0.38, 1], dotSize: 0.09 },
-        { id: "hyd-porus", title: "KING PORUS (PURU)", titleHi: "राजा पोरस (प्रतीकात्मक)", sub: "Paurava sovereign", subHi: "पौरव नरेश", labelPos: [4.9, 2.9, 0.2], anchorPos: [4.4, 1.0, 0.4], color: "#facc15", scale: [1.65, 0.38, 1], dotSize: 0.09 }
+        { id: "hyd-river", title: "HYDASPES (JHELUM)", titleHi: "झेलम नदी", sub: "Monsoon flood barrier", subHi: "मानसून बाढ़ अवरोध", labelPos: [-2.4, 2.3, 0.5], anchorPos: [-1.4, -0.05, 0.5], color: "#56a0f5", scale: [1.55, 0.36, 1], dotSize: 0.08 },
+        { id: "hyd-macedonian-phalanx", title: "MACEDONIAN PHALANX", titleHi: "मकदूनियाई फ़ैलेन्क्स", sub: "Sarissa infantry", subHi: "लंबे भालेदार सैनिक", labelPos: [-0.8, 2.2, -1.8], anchorPos: [0.6, 0.55, -0.8], color: "#3b82f6", scale: [1.55, 0.36, 1], dotSize: 0.08 },
+        { id: "hyd-companion-cavalry", title: "COMPANION CAVALRY", titleHi: "कंपैनियन घुड़सवार", sub: "Flanking wing", subHi: "पार्श्व हमलावर दल", labelPos: [4.2, 2.2, -2.6], anchorPos: [3.2, 0.55, -2.0], color: "#60a5fa", scale: [1.55, 0.36, 1], dotSize: 0.08 },
+        { id: "hyd-indian-elephants", title: "WAR ELEPHANTS", titleHi: "पौरव गज-सेना", sub: "Armored center line", subHi: "केंद्रीय रक्षा दीवार", labelPos: [3.1, 2.75, 1.8], anchorPos: [3.1, 1.15, 0.35], color: "#f59e0b", scale: [1.55, 0.36, 1], dotSize: 0.08 },
+        { id: "hyd-indian-chariots", title: "WAR CHARIOTS", titleHi: "युद्ध रथ", sub: "Slowed by wet mud", subHi: "गीली मिट्टी में धीमे", labelPos: [2.8, 1.85, 3.6], anchorPos: [2.8, 0.25, 3.2], color: "#fb923c", scale: [1.55, 0.36, 1], dotSize: 0.08 },
+        { id: "hyd-alexander", title: "ALEXANDER (SIKANDAR)", titleHi: "सिकंदर (प्रतीकात्मक)", sub: "Strike wing commander", subHi: "पार्श्व सेनापति", labelPos: [1.2, 2.6, -0.6], anchorPos: [1.2, 0.95, -1.6], color: "#38cfc4", scale: [1.65, 0.38, 1], dotSize: 0.09 },
+        { id: "hyd-porus", title: "KING PORUS (PURU)", titleHi: "राजा पोरस (प्रतीकात्मक)", sub: "Paurava sovereign", subHi: "पौरव नरेश", labelPos: [4.8, 3.05, 0.2], anchorPos: [4.4, 1.55, 0.35], color: "#facc15", scale: [1.65, 0.38, 1], dotSize: 0.09 }
       ]);
 
-      return {
-        onQualityChange(cfg) {
-          rainInst.count = Math.min(maxRain, cfg.tier === "low" ? 100 : cfg.tier === "ultra" ? 360 : 240);
-          const tc = Math.min(maxTrees, cfg.tier === "low" ? 24 : maxTrees);
-          trunkInst.count = tc;
-          canopyInst.count = tc;
-        },
-        onStage(stage) {
-          if (typeof stage.progressT === "number") {
-            currentProgressT = stage.progressT;
-            simManager.setParam("hydaspes", "timelineProgress", currentProgressT);
-            updateFormations(currentProgressT);
+      // Load all 5 CC0 GLBs cleanly via Promise.all (graceful per-asset fallback)
+      const loadJobs = [
+        assetMgr.loadGlb("./models/war_elephant_rig.glb").catch(() => null),
+        assetMgr.loadGlb("./models/macedonian_hoplite_rig.glb").catch(() => null),
+        assetMgr.loadGlb("./models/indian_warrior_rig.glb").catch(() => null),
+        assetMgr.loadGlb("./models/warhorse_anim.glb").catch(() => null),
+        assetMgr.loadGlb("./models/camp_tent.glb").catch(() => null)
+      ];
+
+      return Promise.all(loadJobs).then(([elGlb, macGlb, indGlb, horseGlb, tentGlb]) => {
+        // 1. War Elephants (3 hero front-line + 1 royal mount for King Porus)
+        if (elGlb && elGlb.scene) {
+          for (let i = 0; i < 3; i++) {
+            const inst = assetMgr.cloneWithSkeleton(elGlb.scene);
+            inst.scale.setScalar(0.46);
+            enableShadowsOn(inst);
+            heroGroupsRoot.add(inst);
+            heroElephants.push(inst);
+            if (createAnimationController && elGlb.animations.length) {
+              const ctrl = createAnimationController(inst, elGlb.animations);
+              ctrl.play("Idle", { loop: true });
+              elephantCtrls.push(ctrl);
+            }
           }
-          currentStorm = typeof stage.storm === "number" ? stage.storm : 0.25;
-          arrowGroup.visible = !!stage.showArrows || strategicMapMode;
-          if (stage.cueSfx) api.emitAudioCue(stage.cueSfx, 0);
-          if (strategicMapMode) {
-            camera.flyTo({ pos: [0.2, 14.5, 4.2], target: [0.4, 0, 0] });
+          const royalInst = assetMgr.cloneWithSkeleton(elGlb.scene);
+          royalInst.scale.setScalar(0.56);
+          enableShadowsOn(royalInst);
+          porusGroup.add(royalInst);
+          if (createAnimationController && elGlb.animations.length) {
+            const ctrl = createAnimationController(royalInst, elGlb.animations);
+            ctrl.play("Idle", { loop: true });
+            elephantCtrls.push(ctrl);
           }
-        },
-        onSimParamChange(keyChanged, val) {
-          if (keyChanged === "timelineProgress") {
-            currentProgressT = Math.max(0, Math.min(1, Number(val) || 0));
-            updateFormations(currentProgressT);
-            const info = simManager.getReadouts("hydaspes");
-            api.emitPhase(api.getLanguage() === "hi" ? info.phaseHi : info.phaseEn, "#f59e0b");
-          } else if (keyChanged === "strategicMap") {
-            strategicMapMode = !!val;
-            arrowGroup.visible = strategicMapMode;
+        }
+
+        // 2. Two staggered ranks of Rigged Macedonian Hoplites (10 real soldiers!)
+        if (macGlb && macGlb.scene) {
+          for (let i = 0; i < 10; i++) {
+            const inst = assetMgr.cloneWithSkeleton(macGlb.scene);
+            inst.scale.setScalar(0.48);
+            enableShadowsOn(inst);
+            macPhalanxGroup.add(inst);
+            heroMacSoldiers.push(inst);
+            if (createAnimationController && macGlb.animations.length) {
+              const ctrl = createAnimationController(inst, macGlb.animations);
+              ctrl.play("Idle", { loop: true });
+              macSoldierCtrls.push(ctrl);
+            }
+          }
+        }
+
+        // 3. Two staggered ranks of Rigged Paurava/Indian Infantry (10 real soldiers!)
+        if (indGlb && indGlb.scene) {
+          for (let i = 0; i < 10; i++) {
+            const inst = assetMgr.cloneWithSkeleton(indGlb.scene);
+            inst.scale.setScalar(0.48);
+            enableShadowsOn(inst);
+            indInfantryGroup.add(inst);
+            heroIndSoldiers.push(inst);
+            if (createAnimationController && indGlb.animations.length) {
+              const ctrl = createAnimationController(inst, indGlb.animations);
+              ctrl.play("Idle", { loop: true });
+              indSoldierCtrls.push(ctrl);
+            }
+          }
+        }
+
+        // 4. Quaternius CC0 Animated Warhorses (Alexander lead mount + 3 flanking)
+        if (horseGlb && horseGlb.scene) {
+          const leadMount = assetMgr.cloneWithSkeleton(horseGlb.scene);
+          leadMount.scale.setScalar(0.54);
+          enableShadowsOn(leadMount);
+          alexGroup.add(leadMount);
+          if (createAnimationController && horseGlb.animations.length) {
+            const ctrl = createAnimationController(leadMount, horseGlb.animations);
+            ctrl.play("Idle", { loop: true });
+            horseCtrls.push(ctrl);
+          }
+          for (let i = 0; i < 3; i++) {
+            const inst = assetMgr.cloneWithSkeleton(horseGlb.scene);
+            inst.scale.setScalar(0.48);
+            enableShadowsOn(inst);
+            cavWingGroup.add(inst);
+            heroHorses.push(inst);
+            if (createAnimationController && horseGlb.animations.length) {
+              const ctrl = createAnimationController(inst, horseGlb.animations);
+              ctrl.play("Idle", { loop: true });
+              horseCtrls.push(ctrl);
+            }
+          }
+        }
+
+        // 5. Camp Tents (real canvas GLB)
+        if (tentGlb && tentGlb.scene) {
+          tentAnchors.forEach((ta) => {
+            const inst = tentGlb.scene.clone(true);
+            inst.scale.setScalar(0.40);
+            inst.position.set(ta.x, ta.y - 0.02, ta.z);
+            inst.rotation.y = ta.rotY;
+            enableShadowsOn(inst);
+            root.add(inst);
+          });
+        }
+
+        updateFormations(0);
+        applyStageClips(0);
+
+        return {
+          cinematicActions: {
+            setProgress(params) {
+              currentProgressT = Math.max(0, Math.min(1, Number(params && params.t) || 0));
+              simManager.setParam("hydaspes", "timelineProgress", currentProgressT);
+              updateFormations(currentProgressT);
+            },
+            setStorm(params) {
+              currentStorm = Math.max(0, Math.min(1, Number(params && params.storm) || 0));
+            },
+            setArrows(params) {
+              arrowGroup.visible = !!(params && params.visible);
+            },
+            setElephantClip(params) {
+              if (params && params.clip) { activeElClip = params.clip; setClipOnAll(elephantCtrls, activeElClip); }
+            },
+            setSoldierClip(params) {
+              if (params && params.macedonian) { activeMacClip = params.macedonian; setClipOnAll(macSoldierCtrls, activeMacClip); }
+              if (params && params.indian) { activeIndClip = params.indian; setClipOnAll(indSoldierCtrls, activeIndClip); }
+            },
+            setHorseClip(params) {
+              if (params && params.clip) { activeHorseClip = params.clip; setClipOnAll(horseCtrls, activeHorseClip); }
+            },
+            setStrategicMap(params) {
+              strategicMapMode = !!(params && params.enabled);
+              arrowGroup.visible = strategicMapMode;
+            }
+          },
+          getTargetPosition(targetId) {
+            if (targetId === "hyd-porus") return [porusGroup.position.x, porusGroup.position.y + 1.0, porusGroup.position.z];
+            if (targetId === "hyd-alexander") return [alexGroup.position.x, alexGroup.position.y + 0.8, alexGroup.position.z];
+            if (targetId === "hyd-indian-elephants" && heroElephants[1]) {
+              return [heroElephants[1].position.x, heroElephants[1].position.y + 0.9, heroElephants[1].position.z];
+            }
+            return null;
+          },
+          resetCinematicState() {
+            strategicMapMode = false;
+            currentProgressT = 0;
+            currentStorm = 0.35;
+            arrowGroup.visible = false;
+            updateFormations(0);
+            applyStageClips(0);
+          },
+          onQualityChange(cfg) {
+            rainInst.count = Math.min(maxRain, cfg.tier === "low" ? 100 : cfg.tier === "ultra" ? 360 : 240);
+            const tc = Math.min(maxTrees, cfg.tier === "low" ? 24 : maxTrees);
+            trunkInst.count = tc;
+            canopyInst.count = tc;
+            canopyTopInst.count = tc;
+          },
+          onStage(stage) {
+            if (typeof stage.progressT === "number") {
+              currentProgressT = stage.progressT;
+              simManager.setParam("hydaspes", "timelineProgress", currentProgressT);
+              updateFormations(currentProgressT);
+              applyStageClips(currentProgressT);
+            }
+            currentStorm = typeof stage.storm === "number" ? stage.storm : 0.25;
+            arrowGroup.visible = !!stage.showArrows || strategicMapMode;
+            if (stage.cueSfx) api.emitAudioCue(stage.cueSfx, 0);
             if (strategicMapMode) {
               camera.flyTo({ pos: [0.2, 14.5, 4.2], target: [0.4, 0, 0] });
-            } else {
-              const st = api.timeline.getCurrentStage();
-              if (st && st.cameraPose) camera.flyTo(st.cameraPose);
             }
-          }
-        },
-        focusStructureSpec(s) {
-          if (!s) return;
-          if (s.parts && s.parts.includes("hyd-alexander")) {
-            const p = alexGroup.position;
-            camera.flyTo({ pos: [p.x + 1.8, p.y + 3.2, p.z + 3.6], target: [p.x, p.y + 0.35, p.z] });
-          } else if (s.parts && (s.parts.includes("hyd-porus") || s.parts.includes("hyd-indian-elephants"))) {
-            const p = porusGroup.position;
-            camera.flyTo({ pos: [p.x + 2.2, p.y + 3.6, p.z + 4.2], target: [p.x - 0.5, p.y + 0.35, p.z] });
-          } else if (s.camPos && s.target) {
-            camera.flyTo({ pos: s.camPos, target: s.target });
-          }
-        },
-        getTelemetryReadout() {
-          const t = simManager.getReadouts("hydaspes");
-          const isHi = api.getLanguage() === "hi";
-          return [
-            { label: isHi ? "चरण" : "Phase", value: isHi ? t.phaseHi : t.phaseEn },
-            { label: isHi ? "समय" : "Period", value: t.yearLabel },
-            { label: isHi ? "दृश्य" : "View Mode", value: strategicMapMode ? (isHi ? "रणनीतिक मानचित्र" : "Strategic Map") : (isHi ? "3D युद्धक्षेत्र" : "3D Terrain") },
-            { label: isHi ? "प्रगति" : "Timeline", value: Math.round(t.timelineProgress * 100) + "%" }
-          ];
-        },
-        update(dt, simTime) {
-          waterMat.uniforms.uTime.value = simTime;
-          waterMat.uniforms.uStorm.value = currentStorm;
-
-          // Subtle monsoon wind sway on camp banners
-          for (let i = 0; i < banners.length; i++) {
-            const b = banners[i];
-            b.cloth.rotation.y = Math.sin(simTime * 2.6 + i) * 0.18;
-          }
-
-          // Animate atmospheric monsoon rain when storm > 0.15
-          rainInst.visible = currentStorm > 0.15;
-          if (rainInst.visible && dt > 0) {
-            const n = rainInst.count;
-            for (let i = 0; i < n; i++) {
-              const r = rainState[i];
-              r.y -= dt * (7.5 + currentStorm * 5.0);
-              r.x -= dt * 1.4;
-              if (r.y < 0) {
-                r.y = 6.5;
-                r.x = ((i * 3.17) % 20) - 10;
+          },
+          onSimParamChange(keyChanged, val) {
+            if (keyChanged === "timelineProgress") {
+              currentProgressT = Math.max(0, Math.min(1, Number(val) || 0));
+              updateFormations(currentProgressT);
+              applyStageClips(currentProgressT);
+              const info = simManager.getReadouts("hydaspes");
+              api.emitPhase(api.getLanguage() === "hi" ? info.phaseHi : info.phaseEn, "#f59e0b");
+            } else if (keyChanged === "strategicMap") {
+              strategicMapMode = !!val;
+              arrowGroup.visible = strategicMapMode;
+              if (strategicMapMode) {
+                camera.flyTo({ pos: [0.2, 14.5, 4.2], target: [0.4, 0, 0] });
+              } else {
+                const st = api.timeline.getCurrentStage();
+                if (st && st.cameraPose) camera.flyTo(st.cameraPose);
               }
-              mPos.set(r.x, r.y, r.z);
-              mQ.setFromEuler(new THREE.Euler(0, 0, 0.22));
-              mSc.set(1, 0.6 + currentStorm * 0.7, 1);
-              mMat.compose(mPos, mQ, mSc);
-              rainInst.setMatrixAt(i, mMat);
             }
-            rainInst.instanceMatrix.needsUpdate = true;
-          }
+          },
+          focusStructureSpec(s) {
+            if (!s) return;
+            if (s.parts && s.parts.includes("hyd-alexander")) {
+              const p = alexGroup.position;
+              camera.flyTo({ pos: [p.x + 1.8, p.y + 1.6, p.z + 2.8], target: [p.x, p.y + 0.55, p.z] });
+            } else if (s.parts && (s.parts.includes("hyd-porus") || s.parts.includes("hyd-indian-elephants"))) {
+              const p = porusGroup.position;
+              camera.flyTo({ pos: [p.x - 2.2, p.y + 1.8, p.z + 3.2], target: [p.x - 0.5, p.y + 0.85, p.z] });
+            } else if (s.camPos && s.target) {
+              camera.flyTo({ pos: s.camPos, target: s.target });
+            }
+          },
+          getTelemetryReadout() {
+            const t = simManager.getReadouts("hydaspes");
+            const isHi = api.getLanguage() === "hi";
+            return [
+              { label: isHi ? "चरण" : "Phase", value: isHi ? t.phaseHi : t.phaseEn },
+              { label: isHi ? "गज क्रिया" : "Elephants", value: activeElClip },
+              { label: isHi ? "दृश्य" : "View Mode", value: strategicMapMode ? (isHi ? "रणनीतिक मानचित्र" : "Strategic Map") : (isHi ? "3D युद्धक्षेत्र" : "3D Terrain") },
+              { label: isHi ? "प्रगति" : "Timeline", value: Math.round(t.timelineProgress * 100) + "%" }
+            ];
+          },
+          update(dt, simTime) {
+            waterMat.uniforms.uTime.value = simTime;
+            waterMat.uniforms.uStorm.value = currentStorm;
+            skyMat.uniforms.uStorm.value = currentStorm;
 
-          // Balanced lighting contrast as storm clears toward later stages
-          sun.intensity = 0.88 + (1.0 - currentStorm) * 0.36;
-        },
-        dispose() {}
-      };
+            for (let i = 0; i < banners.length; i++) {
+              banners[i].cloth.rotation.y = Math.sin(simTime * 2.6 + i) * 0.22;
+            }
+            for (let i = 0; i < campFires.length; i++) {
+              const f = campFires[i];
+              const flick = 0.82 + Math.sin(simTime * 9.5 + i * 2.1) * 0.22;
+              f.light.intensity = (0.7 + currentStorm * 0.9) * flick;
+              f.ember.scale.set(1, flick, 1);
+            }
+
+            rainInst.visible = currentStorm > 0.15;
+            if (rainInst.visible && dt > 0) {
+              const n = rainInst.count;
+              for (let i = 0; i < n; i++) {
+                const r = rainState[i];
+                r.y -= dt * (7.5 + currentStorm * 5.0);
+                r.x -= dt * 1.4;
+                if (r.y < 0) {
+                  r.y = 6.5;
+                  r.x = ((i * 3.17) % 20) - 10;
+                }
+                mPos.set(r.x, r.y, r.z);
+                mSc.set(1, 0.6 + currentStorm * 0.7, 1);
+                mMat.compose(mPos, rainQ, mSc);
+                rainInst.setMatrixAt(i, mMat);
+              }
+              rainInst.instanceMatrix.needsUpdate = true;
+            }
+
+            sun.intensity = 0.72 + (1.0 - currentStorm) * 0.68;
+            hemi.intensity = 0.52 + (1.0 - currentStorm) * 0.42;
+          },
+          dispose() {}
+        };
+      });
     }
   };
 

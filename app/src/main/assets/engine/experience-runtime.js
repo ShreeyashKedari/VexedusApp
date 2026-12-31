@@ -665,7 +665,12 @@
         camCtrl.update(rawDt, activeRoot, secondaryRoot);
 
         if (vrMode && hostEl) {
-          const w = hostEl.clientWidth || 1, h = hostEl.clientHeight || 1, half = Math.floor(w / 2);
+          const w = hostEl.clientWidth || 1, h = hostEl.clientHeight || 1;
+          const rSz = renderer.getSize(perfTmpCenter);
+          if (Math.abs(rSz.x - w) > 1 || Math.abs(rSz.y - h) > 1) {
+            resize();
+          }
+          const half = Math.floor(w / 2);
           const vrAspect = (w / 2) / h;
           if (Math.abs(vrAspect - lastVrAspect) > 0.001) {
             lastVrAspect = vrAspect;

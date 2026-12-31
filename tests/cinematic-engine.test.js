@@ -283,9 +283,9 @@ test("v2.1 CameraController executes all 10 choreography actions, clamps distanc
   assert.ok(Math.abs(cam.camera.quaternion.y) >= 0);
 });
 
-test("v2.1 Full Black Hole 9-cue cinematic sequence runs autonomously through probe.settled event to COMPLETED", () => {
+test("v2.2 Full Black Hole 11-cue cinematic sequence runs autonomously through collapse, probe.settled, dual clocks & limits beat to COMPLETED", () => {
   const THREE = makeThreeShim();
-  const cam = CameraCtrl.createController(THREE, { orbitMode: "camera", minDist: 2.3, maxDist: 16 });
+  const cam = CameraCtrl.createController(THREE, { orbitMode: "camera", minDist: 2.3, maxDist: 18 });
   const root = new THREE.Group();
   const nar = makeMockNarration();
   const actionLog = [];
@@ -301,7 +301,6 @@ test("v2.1 Full Black Hole 9-cue cinematic sequence runs autonomously through pr
     executeAction(name, params) {
       actionLog.push({ name, params });
       if (name === "launchProbe") {
-        // Simulate physics settling later via event
         probeMoved = [3.2, 0.08, 1.4];
       }
     },
@@ -314,22 +313,64 @@ test("v2.1 Full Black Hole 9-cue cinematic sequence runs autonomously through pr
   assert.equal(load.ok, true);
   assert.equal(eng.start().ok, true);
 
-  // Step deterministic clock across the entire 9-cue sequence without manual stage clicks
-  for (let frame = 0; frame < 600 && !finished; frame++) {
+  for (let frame = 0; frame < 800 && !finished; frame++) {
     eng.step(0.1);
     cam.update(0.1, root);
     if (nar.calls.length > 0 && frame % 3 === 0) nar.completeCurrent();
-    if (eng.getSnapshot().cueId === "bh-cue-6-probe-launch" && eng.getSnapshot().cueElapsedSec >= 1.2) {
+    if (eng.getSnapshot().cueId === "bh-cue-7-probe-launch" && eng.getSnapshot().cueElapsedSec >= 1.2) {
       eng.notifyEvent("probe.settled", { outcome: "orbiting" });
     }
   }
 
   assert.equal(finished, true, `Did not finish; stuck at ${eng.getSnapshot().cueId} (${eng.getSnapshot().cuePhase})`);
   assert.equal(eng.getState(), "COMPLETED");
-  assert.equal(cuesSeen.length, 9);
-  assert.ok(cuesSeen.includes("bh-cue-7-probe-track"));
+  assert.equal(cuesSeen.length, 11);
+  assert.equal(BlackHole.stages.length, 6);
+  assert.ok(cuesSeen.includes("bh-cue-2-collapse"));
+  assert.ok(cuesSeen.includes("bh-cue-8-probe-track"));
+  assert.ok(cuesSeen.includes("bh-cue-9-time-dilation-clocks"));
+  assert.ok(cuesSeen.includes("bh-cue-10-limits-of-physics"));
+  assert.ok(actionLog.some((a) => a.name === "setCollapse" && a.params.active === true));
+  assert.ok(actionLog.some((a) => a.name === "setClocksVisible" && a.params.visible === true));
+  assert.ok(actionLog.some((a) => a.name === "setSingularityVisible" && a.params.visible === true));
   assert.ok(actionLog.some((a) => a.name === "launchProbe"));
   assert.ok(actionLog.some((a) => a.name === "setMass" && a.params.massSolar === 30));
+});
+
+test("v2.2 Hydaspes 10-cue ground-level cinematic sequence validates and runs cleanly to COMPLETED", () => {
+  const Hydaspes = require("../app/src/main/assets/experiences/hydaspes-experience.js");
+  const seqCheck = CinematicEng.validateSequence(Hydaspes.cinematicSequence);
+  assert.equal(seqCheck.valid, true, seqCheck.errors.join("; "));
+  assert.equal(Validator.validateExperience(Hydaspes).valid, true);
+
+  const THREE = makeThreeShim();
+  const cam = CameraCtrl.createController(THREE, { orbitMode: "camera", minDist: 1.8, maxDist: 22 });
+  const root = new THREE.Group();
+  const nar = makeMockNarration();
+  const actionLog = [];
+  const cuesSeen = [];
+  let finished = false;
+
+  const eng = CinematicEng.createEngine({
+    camera: cam,
+    narration: nar,
+    executeAction(name, params) { actionLog.push({ name, params }); },
+    resolveNarrationText() { return "Sample Hydaspes narration."; },
+    onCueChange(cue) { cuesSeen.push(cue.id); },
+    onComplete() { finished = true; }
+  });
+
+  assert.equal(eng.load("hydaspes", Hydaspes.cinematicSequence).ok, true);
+  assert.equal(eng.start().ok, true);
+  for (let frame = 0; frame < 800 && !finished; frame++) {
+    eng.step(0.1);
+    cam.update(0.1, root);
+    if (nar.calls.length > 0 && frame % 3 === 0) nar.completeCurrent();
+  }
+  assert.equal(finished, true, `Hydaspes stuck at ${eng.getSnapshot().cueId}`);
+  assert.equal(cuesSeen.length, 10);
+  assert.ok(actionLog.some((a) => a.name === "setElephantClip" && a.params.clip === "Trumpet"));
+  assert.ok(actionLog.some((a) => a.name === "setElephantClip" && a.params.clip === "Charge"));
 });
 
 test("v2.1 NarrationManager fires onComplete on sentence completion and onError when native TTS fails", () => {

@@ -1,0 +1,47 @@
+{
+  "source_blend": "/home/antigravity/ShreeyashKedari/VexedusBlackHole/blender/sources/indian_warrior_rig.blend",
+  "output_glb": "/home/antigravity/ShreeyashKedari/VexedusBlackHole/app/src/main/assets/models/indian_warrior_rig.glb",
+  "output_bytes": 1355540,
+  "blender_version": "4.0.2",
+  "draco_enabled": false,
+  "has_armature_modifier": true,
+  "applied_options": {
+    "filepath": "/home/antigravity/ShreeyashKedari/VexedusBlackHole/app/src/main/assets/models/indian_warrior_rig.glb",
+    "export_format": "GLB",
+    "use_selection": false,
+    "export_yup": true,
+    "export_apply": false,
+    "export_texcoords": true,
+    "export_normals": true,
+    "export_tangents": false,
+    "export_materials": "EXPORT",
+    "export_colors": true,
+    "export_cameras": false,
+    "export_lights": false,
+    "export_skins": true,
+    "export_all_influences": false,
+    "export_morph": true,
+    "export_morph_normal": true,
+    "export_animations": true,
+    "export_frame_range": false,
+    "export_force_sampling": true,
+    "export_nla_strips": true,
+    "export_optimize_animation_size": true,
+    "export_draco_mesh_compression_enable": false,
+    "export_image_format": "AUTO"
+  },
+  "skipped_options_for_version": [],
+  "scene_summary": {
+    "meshes": [
+      "IndianWarriorMesh"
+    ],
+    "armatures": [
+      "indian_warrior_rig_Armature"
+    ],
+    "actions": [
+      "Guard",
+      "Idle",
+      "March"
+    ]
+  }
+}

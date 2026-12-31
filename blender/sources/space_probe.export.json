@@ -1,0 +1,41 @@
+{
+  "source_blend": "/home/antigravity/ShreeyashKedari/VexedusBlackHole/blender/sources/space_probe.blend",
+  "output_glb": "/home/antigravity/ShreeyashKedari/VexedusBlackHole/app/src/main/assets/models/space_probe.glb",
+  "output_bytes": 1480708,
+  "blender_version": "4.0.2",
+  "draco_enabled": false,
+  "has_armature_modifier": false,
+  "applied_options": {
+    "filepath": "/home/antigravity/ShreeyashKedari/VexedusBlackHole/app/src/main/assets/models/space_probe.glb",
+    "export_format": "GLB",
+    "use_selection": false,
+    "export_yup": true,
+    "export_apply": true,
+    "export_texcoords": true,
+    "export_normals": true,
+    "export_tangents": false,
+    "export_materials": "EXPORT",
+    "export_colors": true,
+    "export_cameras": false,
+    "export_lights": false,
+    "export_skins": true,
+    "export_all_influences": false,
+    "export_morph": true,
+    "export_morph_normal": true,
+    "export_animations": true,
+    "export_frame_range": false,
+    "export_force_sampling": true,
+    "export_nla_strips": true,
+    "export_optimize_animation_size": true,
+    "export_draco_mesh_compression_enable": false,
+    "export_image_format": "AUTO"
+  },
+  "skipped_options_for_version": [],
+  "scene_summary": {
+    "meshes": [
+      "SpaceProbeMesh"
+    ],
+    "armatures": [],
+    "actions": []
+  }
+}
