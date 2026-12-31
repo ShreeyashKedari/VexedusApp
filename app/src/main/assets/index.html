@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="theme-color" content="#0A0F14" id="metaThemeColor">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230A0F14'/%3E%3Cpath d='M9 9.5L16 23.5L23 9.5' stroke='%2338CFC4' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#08080F" id="metaThemeColor">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2308080F'/%3E%3Cpath d='M9 9.5L16 23.5L23 9.5' stroke='%23C4B5FD' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <title>VEXEDUS — Virtual Experiential Education System</title>
   <meta name="description" content="Immersive 3D and VR scientific learning experiences powered by guided lessons, narration, and interactive anatomy.">
   <link rel="stylesheet" href="design-system.css">
@@ -18,6 +18,23 @@
       <circle cx="12" cy="12" r="9.5" stroke-opacity="0.35"/>
       <path d="M7.5 8 L12 17 L16.5 8"/>
       <circle cx="12" cy="9.5" r="1.1" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <polygon points="15.5 8.5 13.4 13.4 8.5 15.5 10.6 10.6 15.5 8.5"/>
+    </symbol>
+    <symbol id="i-books" viewBox="0 0 24 24">
+      <path d="M4 19V5a1 1 0 0 1 1-1h2.5a1 1 0 0 1 1 1v14"/>
+      <path d="M10.5 19V6a1 1 0 0 1 1-1H14a1 1 0 0 1 1 1v13"/>
+      <path d="M16.5 19L15 7.5a1 1 0 0 1 .9-1.1l2.3-.3a1 1 0 0 1 1.1.9L20.8 19"/>
+      <path d="M3 19h18"/>
+    </symbol>
+    <symbol id="i-user" viewBox="0 0 24 24">
+      <circle cx="12" cy="8.5" r="3.5"/>
+      <path d="M5 19.5c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5"/>
+    </symbol>
+    <symbol id="i-arrow-ur" viewBox="0 0 24 24">
+      <path d="M7 17L17 7"/><path d="M8.5 7H17v8.5"/>
     </symbol>
     <symbol id="i-home" viewBox="0 0 24 24">
       <path d="M3 10.5 L12 3 L21 10.5 V20 a1 1 0 0 1 -1 1 H5 a1 1 0 0 1 -1 -1 Z"/>
@@ -213,53 +230,64 @@
       <button class="icon-btn" id="quickThemeBtn" aria-label="Switch color theme" title="Toggle theme">
         <svg class="ic ic-sm" id="quickThemeIcon"><use href="#i-sun"/></svg>
       </button>
-      <button class="icon-btn" id="openSettingsBtn" data-go="settings" aria-label="Open settings" title="Settings">
-        <svg class="ic ic-sm"><use href="#i-settings"/></svg>
+      <button class="topbar-avatar" id="openSettingsBtn" data-go="settings" aria-label="Open profile and settings" title="Profile &amp; settings">
+        <svg class="ic ic-sm"><use href="#i-user"/></svg>
       </button>
     </div>
   </header>
 
-  <!-- ============================ HOME ============================ -->
+  <!-- ============================ 01 · HOME ============================ -->
   <main id="page-home" class="page active" aria-label="Home">
     <div class="home-welcome">
       <div>
-        <div class="eyebrow">YOUR WORKSPACE</div>
+        <div class="eyebrow">YOUR LEARNING SPACE</div>
         <h1 class="title-xl home-greeting" id="homeGreeting">Ready to explore.</h1>
       </div>
-      <span class="badge badge-live" id="homeSubjectBadge">VEXEDUS</span>
+      <span class="badge badge-live hide" id="homeSubjectBadge">VEXEDUS</span>
     </div>
 
-    <!-- Hero Continue Learning Card -->
-    <section class="continue-hero" aria-label="Continue Learning">
-      <div class="continue-top">
-        <div class="continue-meta">
-          <div class="eyebrow" id="homeHeroMeta">BIOLOGY · LESSON 1 OF 6</div>
-          <h2 class="title-lg" id="homeHeroTitle">The Human Heart</h2>
-          <p class="body-copy" id="homeHeroDesc">Inspect 11 named anatomical structures, trace blood flow, and step into stereoscopic VR.</p>
-        </div>
-        <div class="ring-wrap" aria-label="Course completion percentage">
+    <!-- Featured Experience Card (Figma 01) -->
+    <section class="vx-featured-card mood-physics" id="homeFeaturedCard" aria-label="Featured experience">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span class="vx-pill-tag" id="homeFeaturedPill">FEATURED / 01</span>
+        <div class="ring-wrap" style="width:44px;height:44px" aria-label="Course completion percentage">
           <svg viewBox="0 0 68 68">
             <circle class="ring-track" cx="34" cy="34" r="28"/>
             <circle class="ring-fill" id="homeProgressRing" cx="34" cy="34" r="28" stroke-dasharray="175.9" stroke-dashoffset="175.9"/>
           </svg>
-          <div class="ring-label" id="homeProgressPct">0%</div>
+          <div class="ring-label" style="font-size:0.6rem" id="homeProgressPct">0%</div>
         </div>
       </div>
-      <div class="continue-actions">
-        <div class="btn-row">
-          <button class="btn btn-primary" id="homeResumeBtn">
-            <svg class="ic ic-sm"><use href="#i-cube"/></svg>
-            <span id="homeResumeLabel">Start Lab</span>
-          </button>
-          <button class="btn btn-secondary" id="homeVrBtn">
-            <svg class="ic ic-sm"><use href="#i-vr"/></svg>
-            VR Mode
-          </button>
-        </div>
+      <div class="vx-featured-bottom">
+        <div class="vx-media-eyebrow" id="homeHeroMeta">PHYSICS / 12 MIN</div>
+        <h2 class="vx-featured-title" id="homeHeroTitle">GRAVITY</h2>
+        <p class="vx-featured-sub" id="homeHeroDesc">An expedition beyond the edge of light.</p>
+        <button class="btn-cta-wide" id="homeResumeBtn">
+          <span id="homeResumeLabel">Enter experience</span>
+          <svg class="ic ic-sm"><use href="#i-arrow-r"/></svg>
+        </button>
       </div>
     </section>
 
-    <!-- Quick Mode Shortcuts -->
+    <!-- Continue Learning Compact Card (Figma 01) -->
+    <section class="section" style="margin-top:20px">
+      <div class="section-head">
+        <h2 class="title-md">Continue learning</h2>
+        <button class="link-action" id="homeVrBtn"><svg class="ic ic-sm"><use href="#i-vr"/></svg> VR Mode</button>
+      </div>
+      <div id="homeContinueSlot"></div>
+    </section>
+
+    <!-- Curated Discoveries (Figma 01) -->
+    <section class="section">
+      <div class="section-head">
+        <h2 class="title-md">Curated discoveries</h2>
+        <button class="link-action" data-go="library">See all <svg class="ic ic-sm"><use href="#i-arrow-ur"/></svg></button>
+      </div>
+      <div id="homeCuratedSlot"></div>
+    </section>
+
+    <!-- Compact Mode Shortcuts & Active Path (Preserved) -->
     <section class="section">
       <div class="quick-row">
         <button class="quick-item" id="homeStudyBtn">
@@ -279,48 +307,26 @@
       </div>
     </section>
 
-    <!-- Lesson Journey Stepper -->
     <section class="section">
       <div class="section-head">
         <h2 class="title-md" id="homeStepperHeading">Active Lesson Path</h2>
         <button class="link-action" data-go="detail">Syllabus <svg class="ic ic-sm"><use href="#i-next"/></svg></button>
       </div>
       <div class="stepper" id="homeLessonStepper" role="list"></div>
-    </section>
-
-    <!-- Featured & Discover Shelf -->
-    <section class="section">
-      <div class="section-head">
-        <h2 class="title-md">Immersive Worlds</h2>
-        <button class="link-action" data-go="library">View library <svg class="ic ic-sm"><use href="#i-next"/></svg></button>
-      </div>
-      <div class="shelf" id="homeDiscoverShelf"></div>
+      <div class="shelf" id="homeDiscoverShelf" style="margin-top:14px"></div>
     </section>
   </main>
 
-  <!-- ============================ LEARNING HUB ============================ -->
-  <section id="page-hub" class="page" aria-label="Learning Hub">
-    <div class="eyebrow">LEARNING HUB</div>
-    <h1 class="title-lg" style="margin-top:6px">Curriculum Map</h1>
-    <p class="body-copy" style="margin-top:6px">Structured disciplines running on the Universal Immersive Engine and NeuroSync.</p>
+  <!-- ============================ 02 · EXPLORE ============================ -->
+  <section id="page-hub" class="page" aria-label="Explore Subjects">
+    <div class="eyebrow">DISCOVER / SUBJECTS</div>
+    <h1 class="title-xl" style="margin-top:6px">Explore</h1>
+    <p class="body-copy" style="margin-top:6px">Travel through science, life and history.</p>
 
-    <section class="section">
-      <div class="section-head"><h2 class="title-md">Live Interactive Modules</h2></div>
-      <div id="hubLiveModules" style="display:flex;flex-direction:column;gap:12px">
-        <div class="surface">
-          <div class="exp-card-top">
-            <span class="badge badge-live">Active · Class XII HSC</span>
-            <span class="meta mono-num" id="hubBioCount">0 / 6 lessons</span>
-          </div>
-          <h2 class="title-md" style="margin-top:12px">Biology — Human Circulatory System</h2>
-          <p class="body-copy" style="margin-top:6px">Explore cardiac anatomy, valves, pulmonary and systemic circuits, and the cardiac cycle using the 11-part BodyParts3D heart model.</p>
-          <div class="bar" style="margin:14px 0"><i id="hubBioBar" style="width:0%"></i></div>
-          <div class="btn-row">
-            <button class="btn btn-primary" data-open-exp="heart" data-dest="detail">Module Details</button>
-            <button class="btn btn-secondary" id="hubLaunchLabBtn" data-open-exp="heart" data-dest="lab">Enter 3D Lab</button>
-          </div>
-        </div>
-      </div>
+    <div class="chip-row" id="exploreFilters" role="tablist" aria-label="Filter subjects" style="margin-top:14px"></div>
+
+    <section class="section" style="margin-top:6px">
+      <div id="hubLiveModules" class="catalog-grid"></div>
     </section>
 
     <section class="section">
@@ -329,13 +335,17 @@
     </section>
   </section>
 
-  <!-- ============================ EXPERIENCE LIBRARY ============================ -->
+  <!-- ============================ 03 · EXPERIENCE LIBRARY ============================ -->
   <section id="page-library" class="page" aria-label="Experience Library">
-    <div class="eyebrow">LIBRARY</div>
-    <h1 class="title-lg" style="margin-top:6px">Interactive Worlds</h1>
-    <p class="body-copy" style="margin-top:6px">Launch live 3D virtual labs across Biology, Physics, Chemistry, and History or explore planned modules.</p>
+    <div class="eyebrow">WORLDS / THE COLLECTION</div>
+    <h1 class="title-xl" style="margin-top:6px">Experience library</h1>
+    <p class="body-copy" style="margin-top:6px">Immersive journeys, ready to enter.</p>
 
     <div class="section" style="margin-top:16px">
+      <div class="section-head" style="margin-bottom:8px">
+        <span class="eyebrow">FLAGSHIP EXPERIENCES</span>
+        <span class="meta mono-num" id="libraryTotalCount">04 TOTAL</span>
+      </div>
       <label class="search-box">
         <svg class="ic ic-sm"><use href="#i-search"/></svg>
         <input type="search" id="librarySearch" placeholder="Search experiences, topics…" autocomplete="off" aria-label="Search experiences">
@@ -346,44 +356,60 @@
     </div>
   </section>
 
-  <!-- ============================ EXPERIENCE DETAIL ============================ -->
+  <!-- ============================ 04 · EXPERIENCE DETAILS ============================ -->
   <section id="page-detail" class="page" aria-label="Experience Details">
-    <div class="subhead">
-      <button class="back-btn" data-back><svg class="ic ic-sm"><use href="#i-back"/></svg> Back</button>
-      <span class="badge badge-live" id="detailBadge">Live Module</span>
+    <div class="detail-hero-band mood-physics" id="detailHeroBand">
+      <div class="detail-hero-top">
+        <button class="circle-action" data-back aria-label="Back"><svg class="ic ic-sm"><use href="#i-back"/></svg></button>
+        <span class="vx-pill-tag" id="detailBadge">EXPEDITION 01</span>
+        <button class="circle-action" id="detailBookmarkBtn" aria-label="Toggle bookmark" title="Save experience"><svg class="ic ic-sm"><use href="#i-label"/></svg></button>
+      </div>
+      <div style="margin-top:48px">
+        <div class="vx-media-eyebrow" id="detailEyebrow">PHYSICS / SPACETIME</div>
+        <h1 class="detail-hero-title" id="detailTitle">GRAVITY</h1>
+        <p class="detail-hero-sub" id="detailHeroSub">Beyond the edge of light</p>
+      </div>
     </div>
 
-    <div class="eyebrow" id="detailEyebrow">BIOLOGY · ANATOMY</div>
-    <h1 class="title-xl" id="detailTitle" style="margin-top:6px">The Human Heart</h1>
-    <p class="body-copy" id="detailDesc" style="margin-top:10px">Step inside an interactive 3D representation of the human heart built from BodyParts3D geometry.</p>
+    <h2 class="title-md">About this experience</h2>
+    <p class="body-copy" id="detailDesc" style="margin-top:6px">Step inside an interactive 3D representation.</p>
 
     <div class="spec-strip" id="detailSpecStrip">
-      <div class="spec-cell"><span id="detailSpec1Label">Components</span><strong id="detailSpec1Val">11 parts</strong></div>
-      <div class="spec-cell"><span>Stages</span><strong id="detailLessonCount">6 stages</strong></div>
-      <div class="spec-cell"><span id="detailSpec3Label">Est. Time</span><strong id="detailSpec3Val">12 min</strong></div>
+      <div class="spec-cell"><span id="detailSpec3Label">Duration</span><strong id="detailSpec3Val">12 min</strong></div>
+      <div class="spec-cell"><span>Difficulty</span><strong id="detailLessonCount">Introductory</strong></div>
+      <div class="spec-cell"><span id="detailSpec1Label">Components</span><strong id="detailSpec1Val">SI &amp; GLSL</strong></div>
     </div>
 
-    <div class="btn-row" style="margin-top:12px">
-      <button class="btn btn-primary" id="detailStartLab">
-        <svg class="ic ic-sm"><use href="#i-cube"/></svg> Launch 3D Lab
-      </button>
-      <button class="btn btn-secondary" id="detailStartStudy">
-        <svg class="ic ic-sm"><use href="#i-hub"/></svg> Study Mode
+    <section class="section" style="margin-top:16px">
+      <h2 class="title-md">Narration language</h2>
+      <div class="opt-grid-2" id="detailNarrLangCtrl" style="margin-top:8px" role="group" aria-label="Narration language">
+        <button class="opt-tile" data-val="hi">हिन्दी · Hindi</button>
+        <button class="opt-tile active" data-val="en">English</button>
+      </div>
+    </section>
+
+    <div style="margin-top:18px">
+      <button class="btn-cta-wide" id="detailStartLab">
+        <span>Start experience</span>
+        <svg class="ic ic-sm"><use href="#i-arrow-r"/></svg>
       </button>
     </div>
-    <div class="btn-row" style="margin-top:8px">
-      <button class="btn btn-ghost" id="detailStartVr">
-        <svg class="ic ic-sm"><use href="#i-vr"/></svg> Stereoscopic VR
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn btn-secondary btn-sm" id="detailStartStudy">
+        <svg class="ic ic-sm"><use href="#i-hub"/></svg> Study Mode
       </button>
-      <button class="btn btn-ghost" id="detailStartQuiz">
-        <svg class="ic ic-sm"><use href="#i-quiz"/></svg> Knowledge Check
+      <button class="btn btn-secondary btn-sm" id="detailStartVr">
+        <svg class="ic ic-sm"><use href="#i-vr"/></svg> VR Headset
+      </button>
+      <button class="btn btn-ghost btn-sm" id="detailStartQuiz">
+        <svg class="ic ic-sm"><use href="#i-quiz"/></svg> Quiz
       </button>
     </div>
 
     <section class="section">
       <div class="section-head">
-        <h2 class="title-md">Guided Sequence</h2>
-        <span class="meta mono-num" id="detailProgressMeta">0 of 6 completed</span>
+        <h2 class="title-md">What you'll learn</h2>
+        <span class="meta mono-num" id="detailProgressMeta">0 of 6 explored</span>
       </div>
       <div class="list-group" id="detailSyllabusList"></div>
     </section>
@@ -393,7 +419,77 @@
     </p>
   </section>
 
-  <!-- ============================ ANATOMY & STUDY LAB ============================ -->
+  <!-- ============================ 05 · PREPARATION (PRE-FLIGHT) ============================ -->
+  <section id="page-prep" class="page" aria-label="Prepare to enter">
+    <div class="subhead">
+      <button class="circle-action" data-back aria-label="Back"><svg class="ic ic-sm"><use href="#i-back"/></svg></button>
+      <span class="eyebrow" id="prepEyebrow">PRE-FLIGHT / EXPERIENCE</span>
+    </div>
+    <h1 class="title-xl">Prepare to enter</h1>
+    <p class="body-copy" style="margin-top:6px">Set up your view and narration before launch.</p>
+
+    <div class="prep-summary-card" style="margin-top:16px">
+      <div class="vx-continue-thumb mood-physics" id="prepThumb"><svg class="ic"><use href="#i-orbit" id="prepThumbIcon"/></svg></div>
+      <div class="vx-continue-main">
+        <span class="vx-media-eyebrow" id="prepCardMeta">EXPEDITION 01</span>
+        <strong id="prepCardTitle">Gravity</strong>
+        <small id="prepCardDur">12 min · Interactive 3D</small>
+      </div>
+    </div>
+
+    <div class="prep-group">
+      <div class="prep-group-head">
+        <strong>Graphics quality</strong>
+        <small>Choose the best balance for this device.</small>
+      </div>
+      <div class="opt-grid-3" id="prepQualityCtrl" role="group" aria-label="Graphics quality">
+        <button class="opt-tile" data-val="low">Battery saver</button>
+        <button class="opt-tile active" data-val="medium">Balanced</button>
+        <button class="opt-tile" data-val="high">High</button>
+      </div>
+    </div>
+
+    <div class="prep-group">
+      <div class="prep-group-head">
+        <strong>Narration language</strong>
+        <small>Independent from app interface language.</small>
+      </div>
+      <div class="opt-grid-2" id="prepNarrLangCtrl" role="group" aria-label="Narration language">
+        <button class="opt-tile" data-val="hi">हिन्दी · Hindi</button>
+        <button class="opt-tile active" data-val="en">English</button>
+      </div>
+    </div>
+
+    <div class="prep-group">
+      <div class="prep-group-head">
+        <strong>Viewing mode</strong>
+        <small>A headset is optional. Clear space around you before switching to VR.</small>
+      </div>
+      <div class="opt-grid-2" id="prepViewModeCtrl" role="group" aria-label="Viewing mode">
+        <button class="opt-tile active" data-val="phone">Phone</button>
+        <button class="opt-tile" data-val="vr"><svg class="ic ic-sm"><use href="#i-vr"/></svg> VR headset</button>
+      </div>
+    </div>
+
+    <div class="list-group" style="margin-top:16px">
+      <div class="setting-row">
+        <div class="setting-info">
+          <strong>Headset countdown</strong>
+          <small id="prepCountdownNote">6 seconds to insert phone into headset</small>
+        </div>
+        <button class="switch" role="switch" id="prepSwCountdown" aria-checked="true" aria-label="Headset countdown"></button>
+      </div>
+    </div>
+
+    <div style="margin-top:22px">
+      <button class="btn-cta-wide" id="prepLaunchBtn">
+        <span>Launch experience</span>
+        <svg class="ic ic-sm"><use href="#i-arrow-r"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- ============================ 08 · ANATOMY & STUDY LAB ============================ -->
   <section id="page-lab" class="page" aria-label="Anatomy Lab">
     <div class="lab-bar">
       <button class="icon-btn" data-back aria-label="Back from lab"><svg class="ic"><use href="#i-back"/></svg></button>
@@ -652,10 +748,30 @@
     </p>
   </section>
 
-  <!-- ============================ PROGRESS ============================ -->
+  <!-- ============================ 06 · PROGRESS ============================ -->
   <section id="page-progress" class="page" aria-label="Progress">
-    <div class="eyebrow">MASTERY RECORD</div>
-    <h1 class="title-lg" style="margin-top:6px">Your Progress</h1>
+    <div class="eyebrow">LEARNING RECORD</div>
+    <h1 class="title-xl" style="margin-top:6px">Your progress</h1>
+    <p class="body-copy" style="margin-top:4px">A record of the worlds you've explored.</p>
+
+    <section class="section" style="margin-top:16px">
+      <div class="weekly-card">
+        <div class="weekly-head">
+          <span class="eyebrow">TIME IN EXPERIENCES</span>
+          <span class="meta">This week</span>
+        </div>
+        <div class="weekly-big">
+          <strong id="progressWeeklyTotal">0 min</strong>
+          <span id="progressWeeklyDelta">On-device log</span>
+        </div>
+        <div class="weekly-bars" id="progressWeeklyBars" aria-label="Weekly learning activity"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2 class="title-md">By subject</h2></div>
+      <div class="surface surface-compact" id="progressSubjectBars"></div>
+    </section>
 
     <div class="chip-row" id="progressExpTabs" role="tablist" aria-label="Select subject progress" style="margin-top:12px"></div>
 
@@ -694,7 +810,7 @@
 
     <section class="section">
       <div class="section-head">
-        <h2 class="title-md" id="progressLessonsHeading">Module Stages</h2>
+        <h2 class="title-md" id="progressLessonsHeading">Completed lessons</h2>
         <button class="link-action" id="progressTakeQuizBtn">Take quiz <svg class="ic ic-sm"><use href="#i-next"/></svg></button>
       </div>
       <div class="list-group" id="progressChecklist"></div>
@@ -721,14 +837,22 @@
     <div id="quizArea"></div>
   </section>
 
-  <!-- ============================ SETTINGS ============================ -->
-  <section id="page-settings" class="page" aria-label="Settings">
+  <!-- ============================ 07 · PROFILE & SETTINGS ============================ -->
+  <section id="page-settings" class="page" aria-label="Profile and settings">
     <div class="subhead">
       <button class="back-btn" data-back><svg class="ic ic-sm"><use href="#i-back"/></svg> Back</button>
       <span class="meta" id="settingsSavedTag">Saved locally</span>
     </div>
-    <div class="eyebrow">PREFERENCES</div>
-    <h1 class="title-lg" style="margin-top:4px">Settings</h1>
+    <div class="eyebrow">YOUR ACCOUNT</div>
+    <h1 class="title-xl" style="margin-top:4px">Profile &amp; settings</h1>
+    <div class="profile-card">
+      <div class="profile-avatar" aria-hidden="true">V</div>
+      <div class="profile-card-main">
+        <strong>VEXEDUS learner</strong>
+        <small>On-device profile · No sign-in required</small>
+      </div>
+      <span class="role-pill">STUDENT</span>
+    </div>
 
     <h2 class="settings-group-title">Appearance &amp; Readability</h2>
     <div class="list-group">
@@ -931,13 +1055,14 @@
   </section>
 </div>
 
-<!-- Persistent Bottom Navigation -->
+<!-- Persistent Bottom Navigation (Figma 5-tab) -->
 <nav class="bottom-nav" aria-label="Primary navigation">
   <div class="bottom-nav-in">
-    <button class="nav-tab active" data-nav="home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></button>
-    <button class="nav-tab" data-nav="hub"><svg class="ic"><use href="#i-hub"/></svg><span>Hub</span></button>
-    <button class="nav-tab" data-nav="library"><svg class="ic"><use href="#i-library"/></svg><span>Library</span></button>
-    <button class="nav-tab" data-nav="progress"><svg class="ic"><use href="#i-progress"/></svg><span>Progress</span></button>
+    <button class="nav-tab active" data-nav="home"><span class="nav-ic-pill"><svg class="ic"><use href="#i-home"/></svg></span><span>Home</span></button>
+    <button class="nav-tab" data-nav="hub"><span class="nav-ic-pill"><svg class="ic"><use href="#i-compass"/></svg></span><span>Explore</span></button>
+    <button class="nav-tab" data-nav="library"><span class="nav-ic-pill"><svg class="ic"><use href="#i-books"/></svg></span><span>Library</span></button>
+    <button class="nav-tab" data-nav="progress"><span class="nav-ic-pill"><svg class="ic"><use href="#i-progress"/></svg></span><span>Progress</span></button>
+    <button class="nav-tab" data-nav="settings"><span class="nav-ic-pill"><svg class="ic"><use href="#i-user"/></svg></span><span>Profile</span></button>
   </div>
 </nav>
 

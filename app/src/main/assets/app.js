@@ -509,18 +509,36 @@
   let quizIndex = 0, quizScore = 0, answered = false, quizResults = [];
   let libraryFilter = "all", libraryQuery = "";
 
-  const ROOT_TABS = new Set(["home", "hub", "library", "progress"]);
-  const FOCUSED_VIEWS = new Set(["lab", "detail", "quiz", "settings"]);
+  let exploreFilter = "all";
+  let prepViewMode = "phone";
+  let labSessionStartMs = 0;
+  let bookmarkedIds = new Set(readJson("vxBookmarks", []));
+
+  const ROOT_TABS = new Set(["home", "hub", "library", "progress", "settings"]);
+  const FOCUSED_VIEWS = new Set(["lab", "detail", "quiz", "prep"]);
   let currentView = "home";
   let navStack = ["home"];
   let labStudyOnly = false;
   let activeStructureIdx = -1, activeRouteIdx = -1;
   let telemetryTimer = 0;
 
+  function recordStudyMinutes(ms) {
+    const mins = Math.max(0, Math.round(ms / 60000));
+    if (mins <= 0) return;
+    const weekly = readJson("vxWeeklyMinutes", [0, 0, 0, 0, 0, 0, 0]);
+    const dayIdx = (new Date().getDay() + 6) % 7; // Monday = 0 .. Sunday = 6
+    weekly[dayIdx] = (Number(weekly[dayIdx]) || 0) + mins;
+    localStorage.setItem("vxWeeklyMinutes", JSON.stringify(weekly));
+  }
+
   function renderView(id, pushHistory, opts) {
     if (!$("page-" + id)) return;
     const prev = currentView;
     if (prev === "lab" && id !== "lab") {
+      if (labSessionStartMs > 0) {
+        recordStudyMinutes(Date.now() - labSessionStartMs);
+        labSessionStartMs = 0;
+      }
       if (vrMode) setVr(false);
       if (runtime && typeof runtime.stopCinematic === "function") runtime.stopCinematic("navigation");
       stopVoice();
@@ -555,6 +573,7 @@
     if (id === "hub") renderHub();
     if (id === "library") renderLibrary();
     if (id === "detail") renderDetail();
+    if (id === "prep") renderPrep(opts);
     if (id === "progress") renderProgress();
     if (id === "settings") { refreshDeviceState(); syncSettingsUI(); }
     if (id === "quiz") {
@@ -562,6 +581,7 @@
       renderQuiz();
     }
     if (id === "lab") {
+      labSessionStartMs = Date.now();
       if (runtime) runtime.setPausedWhenHidden(false);
       setLabMode(opts && opts.studyOnly ? "study" : "3d", true);
       if (!opts || !opts.studyOnly) {
@@ -792,16 +812,12 @@
       ? (hr < 12 ? "सुप्रभात।" : hr < 18 ? "सीखने के लिए तैयार?" : "शाम का अध्ययन सत्र।")
       : (hr < 12 ? "Good morning." : hr < 18 ? "Ready to explore." : "Evening study session.");
     if ($("homeSubjectBadge")) $("homeSubjectBadge").textContent = expMeta.subject.toUpperCase() + " · ACTIVE";
-    $("homeHeroMeta").textContent = nextDec
-      ? expMeta.subject.toUpperCase() + " · NEUROSYNC · " + nextDec.action.replace(/-/g, " ").toUpperCase()
-      : expMeta.subject.toUpperCase() + " · STAGE " + (stageIdx + 1) + " OF " + Math.max(1, stages.length);
-    $("homeHeroTitle").textContent = (prefs.uiLanguage === "hi" && stages[stageIdx])
-      ? loc(stages[stageIdx], "title")
-      : (nextDec ? nextDec.conceptTitle : (stages[stageIdx] ? loc(stages[stageIdx], "title") : loc(expMeta, "title")));
-    $("homeHeroDesc").textContent = (prefs.uiLanguage === "hi" && stages[stageIdx])
-      ? loc(stages[stageIdx], "text")
-      : (nextDec ? nextDec.reason : (stages[stageIdx] ? loc(stages[stageIdx], "text") : loc(expMeta, "desc")));
-    $("homeResumeLabel").textContent = seen.size > 0 ? (prefs.uiLanguage === "hi" ? "लैब जारी रखें" : "Resume Lab") : (prefs.uiLanguage === "hi" ? "लैब शुरू करें" : "Start Lab");
+    const expIdx = Math.max(0, experiences.findIndex((e) => e.id === activeExpId));
+    if ($("homeFeaturedPill")) $("homeFeaturedPill").textContent = "FEATURED / " + String(expIdx + 1).padStart(2, "0");
+    $("homeHeroMeta").textContent = expMeta.subject.toUpperCase() + " / " + (expMeta.estTime || "12 min").toUpperCase();
+    $("homeHeroTitle").textContent = loc(expMeta, "title");
+    $("homeHeroDesc").textContent = loc(expMeta, "badge") || loc(expMeta, "desc");
+    $("homeResumeLabel").textContent = seen.size > 0 ? (prefs.uiLanguage === "hi" ? "लैब जारी रखें" : "Resume experience") : (prefs.uiLanguage === "hi" ? "अनुभव शुरू करें" : "Enter experience");
     $("homeProgressPct").textContent = pct + "%";
     setRing($("homeProgressRing"), pct);
     if ($("homeStepperHeading")) $("homeStepperHeading").textContent = loc(expMeta, "title") + (prefs.uiLanguage === "hi" ? " · चरण" : " Path");
@@ -816,6 +832,66 @@
     } else {
       const qCount = eng && eng.knowledge.defaultQuizIds ? eng.knowledge.defaultQuizIds.length : heartFallbackQuestions.length;
       $("homeQuizMeta").textContent = qCount + " checks ready";
+    }
+
+    // Update featured card mood & CTA
+    const featCard = $("homeFeaturedCard");
+    if (featCard) {
+      const moodCls = expMeta.category === "physics" ? "mood-physics" : expMeta.category === "history" ? "mood-history" : expMeta.category === "chemistry" ? "mood-chemistry" : "mood-anatomy";
+      featCard.className = "vx-featured-card " + moodCls;
+    }
+    const resumeLbl = $("homeResumeLabel");
+    if (resumeLbl) resumeLbl.textContent = prefs.uiLanguage === "hi" ? "अनुभव शुरू करें" : "Enter experience";
+
+    // 01 · Continue learning compact card (shows next live experience)
+    const contSlot = $("homeContinueSlot");
+    if (contSlot) {
+      const liveExps = experiences.filter((e) => e.status === "live");
+      const contExp = liveExps.find((e) => e.id !== activeExpId) || liveExps[0];
+      if (contExp) {
+        const cStages = getStagesFor(contExp.id);
+        const cSeen = getSeenSet(contExp.id);
+        const cPct = cStages.length ? Math.round((cSeen.size / cStages.length) * 100) : 0;
+        const cMood = contExp.category === "physics" ? "mood-physics" : contExp.category === "history" ? "mood-history" : contExp.category === "chemistry" ? "mood-chemistry" : "mood-anatomy";
+        contSlot.innerHTML = "";
+        const row = document.createElement("button");
+        row.className = "vx-continue-row";
+        row.innerHTML = `
+          <div class="vx-continue-thumb ${cMood}"><svg class="ic"><use href="#${contExp.icon}"/></svg></div>
+          <div class="vx-continue-main">
+            <strong>${loc(contExp, "title")}</strong>
+            <small>${String(Math.min(cSeen.size + 1, cStages.length)).padStart(2, "0")} / ${loc(cStages[Math.min(cSeen.size, cStages.length - 1)] || { title: contExp.subject }, "title")}</small>
+            <div class="bar ${contExp.category}" style="margin-top:6px;height:4px"><i style="width:${cPct}%"></i></div>
+          </div>
+          <span class="circle-action" aria-hidden="true"><svg class="ic ic-sm"><use href="#i-play"/></svg></span>
+        `;
+        row.addEventListener("click", () => navigate("lab", { expId: contExp.id }));
+        contSlot.appendChild(row);
+      }
+    }
+
+    // 01 · Curated discoveries card
+    const curSlot = $("homeCuratedSlot");
+    if (curSlot) {
+      const liveExps = experiences.filter((e) => e.status === "live");
+      const curExp = liveExps.find((e) => e.id === "hydaspes") || liveExps[liveExps.length - 1];
+      if (curExp) {
+        const mood = curExp.category === "physics" ? "mood-physics" : curExp.category === "history" ? "mood-history" : curExp.category === "chemistry" ? "mood-chemistry" : "mood-anatomy";
+        curSlot.innerHTML = "";
+        const card = document.createElement("button");
+        card.className = "vx-media-card vx-media-card-compact " + mood;
+        card.innerHTML = `
+          <span class="vx-media-eyebrow">${curExp.eyebrow || curExp.subject.toUpperCase()}</span>
+          <div class="vx-media-foot">
+            <div class="vx-media-copy">
+              <h3>${loc(curExp, "title")}</h3>
+            </div>
+            <span class="circle-action" aria-hidden="true"><svg class="ic ic-sm"><use href="#i-arrow-ur"/></svg></span>
+          </div>
+        `;
+        card.addEventListener("click", () => navigate("detail", { expId: curExp.id }));
+        curSlot.appendChild(card);
+      }
     }
 
     // Horizontal stage stepper
@@ -838,20 +914,35 @@
     experiences.slice(0, 5).forEach((exp) => shelf.appendChild(createExpCard(exp)));
   }
 
-  function createExpCard(exp) {
+  function moodForCategory(cat, status) {
+    if (status === "planned") return "mood-planned";
+    if (cat === "physics") return "mood-physics";
+    if (cat === "history") return "mood-history";
+    if (cat === "chemistry") return "mood-chemistry";
+    return "mood-anatomy";
+  }
+
+  function createExpCard(exp, idx) {
     const card = document.createElement("button");
-    card.className = "exp-card";
+    const mood = moodForCategory(exp.category, exp.status);
+    card.className = "exp-card vx-media-card " + mood;
     const t = loc(exp, "title");
     const d = loc(exp, "desc");
+    const num = typeof idx === "number" ? String(idx + 1).padStart(2, "0") + " / " : "";
     card.setAttribute("aria-label", t + " — " + exp.subject + ", " + (exp.status === "live" ? "Live experience" : "Planned module"));
     card.innerHTML = `
       <div class="exp-card-top">
-        <div class="exp-glyph ${exp.tone}"><svg class="ic"><use href="#${exp.icon}"/></svg></div>
+        <span class="vx-media-eyebrow">${num}${exp.subject.toUpperCase()}</span>
         <span class="badge ${exp.status === "live" ? "badge-live" : "badge-planned"}">${exp.status === "live" ? "Live" : "Planned"}</span>
       </div>
-      <h3>${t}</h3>
-      <p>${d}</p>
-      <span class="meta">${exp.meta}</span>
+      <div class="vx-media-foot">
+        <div class="vx-media-copy">
+          <h3>${t}</h3>
+          <p>${d}</p>
+          <span class="vx-media-meta"><svg class="ic ic-sm" style="width:13px;height:13px"><use href="#i-clock"/></svg>${exp.estTime || exp.meta}</span>
+        </div>
+        <span class="circle-action" aria-hidden="true"><svg class="ic ic-sm"><use href="#i-arrow-r"/></svg></span>
+      </div>
     `;
     card.addEventListener("click", () => {
       if (exp.status === "live") navigate("detail", { expId: exp.id });
@@ -861,34 +952,51 @@
   }
 
   function renderHub() {
+    const filterBar = $("exploreFilters");
+    const filters = [
+      { id: "all", label: "All subjects" },
+      { id: "science", label: "Science" },
+      { id: "history", label: "History" }
+    ];
+    if (filterBar) {
+      filterBar.innerHTML = "";
+      filters.forEach((f) => {
+        const b = document.createElement("button");
+        b.className = "chip" + (exploreFilter === f.id ? " active" : "");
+        b.textContent = f.label;
+        b.addEventListener("click", () => {
+          exploreFilter = f.id;
+          feedback("select", "select");
+          renderHub();
+        });
+        filterBar.appendChild(b);
+      });
+    }
+
     const liveContainer = $("hubLiveModules");
     if (liveContainer) {
       liveContainer.innerHTML = "";
-      experiences.filter((e) => e.status === "live").forEach((exp) => {
-        const stages = getStagesFor(exp.id);
-        const seen = getSeenSet(exp.id);
-        const eng = nsEngines[exp.id];
-        const sum = eng ? eng.getMasterySummary() : null;
-        const pct = stages.length ? Math.round((seen.size / stages.length) * 100) : 0;
-        const masteryInfo = sum ? (sum.masteredCount + "/" + sum.totalConcepts + " mastered") : (seen.size + " / " + stages.length + " stages");
-
-        const card = document.createElement("div");
-        card.className = "surface";
+      const liveList = experiences.filter((e) => {
+        if (e.status !== "live") return false;
+        if (exploreFilter === "science") return e.category !== "history";
+        if (exploreFilter === "history") return e.category === "history";
+        return true;
+      });
+      liveList.forEach((exp, i) => {
+        const mood = moodForCategory(exp.category, exp.status);
+        const card = document.createElement("button");
+        card.className = "vx-media-card " + mood;
         card.innerHTML = `
-          <div class="exp-card-top">
-            <span class="badge badge-live">${exp.badge || exp.subject}</span>
-            <span class="meta mono-num">${seen.size}/${stages.length} stages · ${masteryInfo}</span>
-          </div>
-          <h2 class="title-md" style="margin-top:12px">${exp.subject} — ${loc(exp, "title")}</h2>
-          <p class="body-copy" style="margin-top:6px">${loc(exp, "desc")}</p>
-          <div class="bar" style="margin:14px 0"><i style="width:${pct}%"></i></div>
-          <div class="btn-row">
-            <button class="btn btn-primary" data-hub-detail="${exp.id}">Module Details</button>
-            <button class="btn btn-secondary" data-hub-lab="${exp.id}">Enter 3D Lab</button>
+          <span class="vx-media-eyebrow">${String(i + 1).padStart(2, "0")} / SUBJECT</span>
+          <div class="vx-media-foot">
+            <div class="vx-media-copy">
+              <h3>${exp.subject}</h3>
+              <p>${loc(exp, "title")} · ${loc(exp, "desc")}</p>
+            </div>
+            <span class="circle-action" aria-hidden="true"><svg class="ic ic-sm"><use href="#i-arrow-ur"/></svg></span>
           </div>
         `;
-        card.querySelector("[data-hub-detail]").addEventListener("click", () => navigate("detail", { expId: exp.id }));
-        card.querySelector("[data-hub-lab]").addEventListener("click", () => navigate("lab", { expId: exp.id }));
+        card.addEventListener("click", () => navigate("detail", { expId: exp.id }));
         liveContainer.appendChild(card);
       });
     }
@@ -942,9 +1050,12 @@
       return matchCat && matchText;
     });
 
+    if ($("libraryTotalCount")) {
+      $("libraryTotalCount").textContent = String(list.length).padStart(2, "0") + " TOTAL";
+    }
     const grid = $("libraryGrid");
     grid.innerHTML = "";
-    list.forEach((exp) => grid.appendChild(createExpCard(exp)));
+    list.forEach((exp, idx) => grid.appendChild(createExpCard(exp, idx)));
     $("libraryEmpty").classList.toggle("hide", list.length > 0);
   }
 
@@ -958,16 +1069,37 @@
     const def = activeExpDef();
     const stages = getStagesFor(activeExpId);
     const seen = getSeenSet(activeExpId);
+    const expIdx = Math.max(0, experiences.findIndex((e) => e.id === activeExpId));
 
-    if ($("detailBadge")) $("detailBadge").textContent = meta.badge || "Live Module";
-    if ($("detailEyebrow")) $("detailEyebrow").textContent = meta.eyebrow || (meta.subject + " · " + meta.category).toUpperCase();
+    const band = $("detailHeroBand");
+    if (band) band.className = "detail-hero-band " + moodForCategory(meta.category, meta.status);
+    if ($("detailBadge")) $("detailBadge").textContent = "EXPEDITION " + String(expIdx + 1).padStart(2, "0");
+    if ($("detailEyebrow")) $("detailEyebrow").textContent = (meta.eyebrow || (meta.subject + " / " + meta.category)).toUpperCase();
     if ($("detailTitle")) $("detailTitle").textContent = loc(meta, "title");
+    if ($("detailHeroSub")) $("detailHeroSub").textContent = meta.badge || meta.subject;
     if ($("detailDesc")) $("detailDesc").textContent = loc(meta, "desc");
     if ($("detailSpec1Label")) $("detailSpec1Label").textContent = meta.compLabel || "Components";
     if ($("detailSpec1Val")) $("detailSpec1Val").textContent = meta.compVal || (def && def.structures ? def.structures.length + " groups" : "3D");
-    $("detailLessonCount").textContent = stages.length + " stages";
+    $("detailLessonCount").textContent = stages.length >= 8 ? "Intermediate" : "Introductory";
     if ($("detailSpec3Val")) $("detailSpec3Val").textContent = meta.estTime || "10 min";
     $("detailProgressMeta").textContent = seen.size + " of " + stages.length + " explored";
+
+    const bmBtn = $("detailBookmarkBtn");
+    if (bmBtn) {
+      const saved = bookmarkedIds.has(activeExpId);
+      bmBtn.style.color = saved ? "var(--accent)" : "";
+      bmBtn.style.borderColor = saved ? "var(--accent-line)" : "";
+    }
+
+    const dLang = $("detailNarrLangCtrl");
+    if (dLang) {
+      dLang.querySelectorAll(".opt-tile").forEach((b) => {
+        const active = b.dataset.val === prefs.narrationLanguage;
+        b.classList.toggle("active", active);
+        const base = b.dataset.val === "hi" ? "हिन्दी · Hindi" : "English";
+        b.textContent = active ? "✓ " + base : base;
+      });
+    }
 
     const list = $("detailSyllabusList");
     list.innerHTML = "";
@@ -976,7 +1108,7 @@
       const b = document.createElement("button");
       b.className = "list-row";
       b.innerHTML = `
-        <span class="step-num" style="${done ? "background:var(--ok-soft);color:var(--ok)" : ""}">${done ? "✓" : i + 1}</span>
+        <span class="step-num" style="${done ? "background:var(--ok-soft);color:var(--ok)" : ""}">${done ? "✓" : String(i + 1).padStart(2, "0")}</span>
         <div class="list-row-main"><strong>${loc(l, "title")}</strong><small>${loc(l, "key")}</small></div>
         <div class="list-row-end"><svg class="ic ic-sm"><use href="#i-next"/></svg></div>
       `;
@@ -992,9 +1124,94 @@
     }
   }
 
+  function renderPrep(opts) {
+    if (opts && opts.viewMode) prepViewMode = opts.viewMode === "vr" ? "vr" : "phone";
+    const meta = activeExpMeta();
+    const expIdx = Math.max(0, experiences.findIndex((e) => e.id === activeExpId));
+    if ($("prepEyebrow")) $("prepEyebrow").textContent = "PRE-FLIGHT / " + loc(meta, "title").toUpperCase();
+    if ($("prepCardMeta")) $("prepCardMeta").textContent = "EXPEDITION " + String(expIdx + 1).padStart(2, "0");
+    if ($("prepCardTitle")) $("prepCardTitle").textContent = loc(meta, "title");
+    if ($("prepCardDur")) $("prepCardDur").textContent = (meta.estTime || "12 min") + " · Interactive 3D";
+    const th = $("prepThumb");
+    if (th) th.className = "vx-continue-thumb " + moodForCategory(meta.category, meta.status);
+    const thIc = $("prepThumbIcon");
+    if (thIc) thIc.setAttribute("href", "#" + (meta.icon || "i-orbit"));
+
+    const qCtrl = $("prepQualityCtrl");
+    if (qCtrl) {
+      const curQ = prefs.qualityTier === "ultra" ? "high" : prefs.qualityTier;
+      qCtrl.querySelectorAll(".opt-tile").forEach((b) => {
+        const active = b.dataset.val === curQ;
+        b.classList.toggle("active", active);
+        const lbl = b.dataset.val === "low" ? "Battery saver" : b.dataset.val === "high" ? "High" : "Balanced";
+        b.textContent = active ? "✓ " + lbl : lbl;
+      });
+    }
+    const nCtrl = $("prepNarrLangCtrl");
+    if (nCtrl) {
+      nCtrl.querySelectorAll(".opt-tile").forEach((b) => {
+        const active = b.dataset.val === prefs.narrationLanguage;
+        b.classList.toggle("active", active);
+        const lbl = b.dataset.val === "hi" ? "हिन्दी · Hindi" : "English";
+        b.textContent = active ? "✓ " + lbl : lbl;
+      });
+    }
+    const vCtrl = $("prepViewModeCtrl");
+    if (vCtrl) {
+      vCtrl.querySelectorAll(".opt-tile").forEach((b) => {
+        b.classList.toggle("active", b.dataset.val === prepViewMode);
+      });
+    }
+    const swCd = $("prepSwCountdown");
+    if (swCd) swCd.setAttribute("aria-checked", String((prefs.vrCountdownSec || 6) > 0));
+    if ($("prepCountdownNote")) {
+      $("prepCountdownNote").textContent = (prefs.vrCountdownSec || 6) + " seconds to insert phone into headset";
+    }
+  }
+
   let progressExpId = null;
   function renderProgress() {
     if (!progressExpId || !experienceDefs[progressExpId]) progressExpId = activeExpId;
+
+    // 06 · Weekly Time Bar Chart (persisted real usage; honest 0 min default)
+    const weekly = readJson("vxWeeklyMinutes", [0, 0, 0, 0, 0, 0, 0]);
+    const totalMin = weekly.reduce((acc, n) => acc + (Number(n) || 0), 0);
+    const maxMin = Math.max(10, ...weekly.map((n) => Number(n) || 0));
+    if ($("progressWeeklyTotal")) $("progressWeeklyTotal").textContent = totalMin + " min";
+    if ($("progressWeeklyDelta")) $("progressWeeklyDelta").textContent = totalMin > 0 ? "Tracked locally" : "Start a lab to log time";
+    const barsEl = $("progressWeeklyBars");
+    if (barsEl) {
+      barsEl.innerHTML = "";
+      const labels = ["M", "T", "W", "T", "F", "S", "S"];
+      const peakVal = Math.max(...weekly.map((n) => Number(n) || 0));
+      labels.forEach((lbl, i) => {
+        const val = Number(weekly[i]) || 0;
+        const pct = val > 0 ? Math.max(12, Math.round((val / maxMin) * 100)) : 6;
+        const col = document.createElement("div");
+        col.className = "weekly-col";
+        col.innerHTML = `<div class="weekly-track"><div class="weekly-fill ${val > 0 && val === peakVal ? "peak" : ""}" style="height:${pct}%"></div></div><span>${lbl}</span>`;
+        barsEl.appendChild(col);
+      });
+    }
+
+    // 06 · By subject progress bars
+    const subjWrap = $("progressSubjectBars");
+    if (subjWrap) {
+      subjWrap.innerHTML = "";
+      experiences.filter((e) => e.status === "live").forEach((exp) => {
+        const st = getStagesFor(exp.id);
+        const sn = getSeenSet(exp.id);
+        const pct = st.length ? Math.round((sn.size / st.length) * 100) : 0;
+        const row = document.createElement("div");
+        row.className = "subj-bar-row";
+        row.innerHTML = `
+          <div class="subj-bar-meta"><strong>${exp.subject}</strong><span>${sn.size} / ${st.length} stages</span></div>
+          <div class="bar ${exp.category}"><i style="width:${pct}%"></i></div>
+        `;
+        subjWrap.appendChild(row);
+      });
+    }
+
     const tabs = $("progressExpTabs");
     if (tabs) {
       tabs.innerHTML = "";
@@ -1961,11 +2178,81 @@
   $("homeResumeBtn").addEventListener("click", () => navigate("lab"));
   $("homeVrBtn").addEventListener("click", () => navigate("lab", { enterVr: true }));
   $("homeStudyBtn").addEventListener("click", () => navigate("lab", { studyOnly: true }));
-  $("detailStartLab").addEventListener("click", () => navigate("lab"));
+  $("detailStartLab").addEventListener("click", () => navigate("prep", { viewMode: "phone" }));
   $("detailStartStudy").addEventListener("click", () => navigate("lab", { studyOnly: true }));
-  $("detailStartVr").addEventListener("click", () => navigate("lab", { enterVr: true }));
+  $("detailStartVr").addEventListener("click", () => navigate("prep", { viewMode: "vr" }));
   if ($("detailStartQuiz")) $("detailStartQuiz").addEventListener("click", () => navigate("quiz", { fresh: true }));
   if ($("progressTakeQuizBtn")) $("progressTakeQuizBtn").addEventListener("click", () => navigate("quiz", { fresh: true, expId: progressExpId || activeExpId }));
+
+  if ($("detailBookmarkBtn")) {
+    $("detailBookmarkBtn").addEventListener("click", () => {
+      if (bookmarkedIds.has(activeExpId)) {
+        bookmarkedIds.delete(activeExpId);
+        showToast("Removed from saved");
+      } else {
+        bookmarkedIds.add(activeExpId);
+        showToast("Saved to your list", "ok");
+      }
+      localStorage.setItem("vxBookmarks", JSON.stringify(Array.from(bookmarkedIds)));
+      feedback("select", "select");
+      renderDetail();
+    });
+  }
+  if ($("detailNarrLangCtrl")) {
+    $("detailNarrLangCtrl").querySelectorAll(".opt-tile").forEach((b) => {
+      b.addEventListener("click", () => {
+        prefs.narrationLanguage = b.dataset.val === "hi" ? "hi" : "en";
+        savePrefs();
+        applyPrefs();
+        feedback("select", "select");
+        renderDetail();
+      });
+    });
+  }
+  if ($("prepQualityCtrl")) {
+    $("prepQualityCtrl").querySelectorAll(".opt-tile").forEach((b) => {
+      b.addEventListener("click", () => {
+        prefs.qualityTier = b.dataset.val || "medium";
+        savePrefs();
+        applyPrefs();
+        feedback("select", "select");
+        renderPrep();
+      });
+    });
+  }
+  if ($("prepNarrLangCtrl")) {
+    $("prepNarrLangCtrl").querySelectorAll(".opt-tile").forEach((b) => {
+      b.addEventListener("click", () => {
+        prefs.narrationLanguage = b.dataset.val === "hi" ? "hi" : "en";
+        savePrefs();
+        applyPrefs();
+        feedback("select", "select");
+        renderPrep();
+      });
+    });
+  }
+  if ($("prepViewModeCtrl")) {
+    $("prepViewModeCtrl").querySelectorAll(".opt-tile").forEach((b) => {
+      b.addEventListener("click", () => {
+        prepViewMode = b.dataset.val === "vr" ? "vr" : "phone";
+        feedback("select", "select");
+        renderPrep();
+      });
+    });
+  }
+  if ($("prepSwCountdown")) {
+    $("prepSwCountdown").addEventListener("click", () => {
+      prefs.vrCountdownSec = (prefs.vrCountdownSec || 6) >= 8 ? 5 : 8;
+      savePrefs();
+      feedback("toggleOn", "tap");
+      renderPrep();
+    });
+  }
+  if ($("prepLaunchBtn")) {
+    $("prepLaunchBtn").addEventListener("click", () => {
+      navigate("lab", prepViewMode === "vr" ? { enterVr: true } : undefined);
+    });
+  }
 
   /* ---------------------- Lab Mode & Tabs ---------------------- */
   function setLabMode(mode, silent) {
