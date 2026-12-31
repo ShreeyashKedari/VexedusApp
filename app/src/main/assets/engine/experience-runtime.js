@@ -18,7 +18,8 @@
       require("./camera-controller.js"),
       require("./interaction-manager.js"),
       require("./timeline-engine.js"),
-      require("./simulation-manager.js")
+      require("./simulation-manager.js"),
+      require("./cinematic-engine.js")
     );
   } else {
     root.VexedusExperienceRuntime = factory(
@@ -27,10 +28,11 @@
       root.VexedusCameraController,
       root.VexedusInteractionManager,
       root.VexedusTimelineEngine,
-      root.VexedusSimulationManager
+      root.VexedusSimulationManager,
+      root.VexedusCinematicEngine
     );
   }
-})(typeof globalThis !== "undefined" ? globalThis : window, function (Validator, AssetMgr, CameraCtrl, InteractionMgr, TimelineEng, SimMgr) {
+})(typeof globalThis !== "undefined" ? globalThis : window, function (Validator, AssetMgr, CameraCtrl, InteractionMgr, TimelineEng, SimMgr, CinematicEng) {
   "use strict";
 
   const QUALITY_PRESETS = {
@@ -65,6 +67,7 @@
     let qualityTier = normalizeQualityTier(opts.quality || "medium");
     let vrMode = false;
     let pausedWhenHidden = false;
+    let lastVrAspect = 0;
 
     let activeExperience = null;
     let activeCtx = null;
@@ -78,6 +81,23 @@
     let cutawayActive = false;
     let currentLang = "en";
     const pressedKeys = new Set();
+    let narrationAdapter = opts.narration || null;
+    let audioAdapter = opts.audio || null;
+
+    // Lightweight performance profiler (bounded ring buffer, zero per-frame allocations)
+    const FRAME_SAMPLES_MAX = 180;
+    const frameTimesBuf = new Float32Array(FRAME_SAMPLES_MAX);
+    let frameBufCount = 0;
+    let frameBufIdx = 0;
+    let totalFrames = 0;
+    let maxStallMs = 0;
+    let mountStartPerfMs = 0;
+    let initDurationMs = 0;
+    let timeToFirstFrameMs = 0;
+    let waitingFirstFrame = false;
+    let lastRafWallMs = 0;
+    const perfTmpCenter = THREE ? new THREE.Vector3() : null;
+    const perfTmpBox = THREE ? new THREE.Box3() : null;
 
     const callbacks = {
       onEntitySelected: opts.onEntitySelected || (() => {}),
@@ -85,8 +105,79 @@
       onStatusChanged: opts.onStatusChanged || (() => {}),
       onAudioCue: opts.onAudioCue || (() => {}),
       onObserve: opts.onObserve || (() => {}),
-      onTourStateChange: opts.onTourStateChange || (() => {})
+      onTourStateChange: opts.onTourStateChange || (() => {}),
+      onCinematicState: opts.onCinematicState || (() => {}),
+      onCinematicCue: opts.onCinematicCue || (() => {}),
+      onCinematicProgress: opts.onCinematicProgress || (() => {}),
+      onCinematicComplete: opts.onCinematicComplete || (() => {}),
+      onCinematicError: opts.onCinematicError || (() => {})
     };
+
+    const cinematic = CinematicEng ? CinematicEng.createEngine({
+      getCamera: () => camCtrl,
+      getNarration: () => narrationAdapter,
+      getAudio: () => audioAdapter,
+      getSpeed: () => timeline.getSpeed(),
+      applyStage(stageIdx) {
+        if (!activeExperience || !Array.isArray(activeExperience.stages)) return;
+        timeline.goToStage(stageIdx);
+      },
+      executeAction(name, params, cue) {
+        if (!activeCtx || !activeCtx.cinematicActions || typeof activeCtx.cinematicActions[name] !== "function") {
+          throw new Error(`Experience '${activeExperience ? activeExperience.id : "?"}' does not support action '${name}'`);
+        }
+        return activeCtx.cinematicActions[name](params || {}, { cue, simManager, timeline, camera: camCtrl });
+      },
+      resolveNarrationText(cue) {
+        if (!activeExperience || !Array.isArray(activeExperience.stages)) return "";
+        const st = activeExperience.stages[typeof cue.stageIndex === "number" ? cue.stageIndex : timeline.getStageIndex()];
+        if (!st) return "";
+        return currentLang === "hi" && st.voiceHi ? st.voiceHi : (st.voice || "");
+      },
+      onStateChange(snap, prev, meta) {
+        if (snap.state === "PAUSED") {
+          timeline.pause();
+        } else if (snap.state === "PLAYING" || snap.state === "TRANSITIONING") {
+          timeline.play();
+        } else if (snap.state === "STOPPED" || snap.state === "COMPLETED") {
+          timeline.play();
+        }
+        if (activeCtx && typeof activeCtx.onCinematicState === "function") {
+          activeCtx.onCinematicState(snap, prev, meta);
+        }
+        callbacks.onCinematicState(snap, prev, meta);
+      },
+      onCueChange(cue, idx, total, snap) {
+        callbacks.onCinematicCue(cue, idx, total, snap);
+      },
+      onProgress(snap) {
+        callbacks.onCinematicProgress(snap);
+      },
+      onComplete(snap) {
+        callbacks.onCinematicComplete(snap);
+      },
+      onError(err) {
+        callbacks.onCinematicError(err);
+      }
+    }) : null;
+
+    function resolveTargetPosition(targetId) {
+      if (activeCtx && typeof activeCtx.getTargetPosition === "function") {
+        const custom = activeCtx.getTargetPosition(targetId);
+        if (custom) return custom;
+      }
+      if (interactMgr && perfTmpBox && perfTmpCenter) {
+        const ent = interactMgr.getEntity(targetId);
+        if (ent && ent.meshes && ent.meshes[0]) {
+          perfTmpBox.setFromObject(ent.meshes[0]);
+          if (!perfTmpBox.isEmpty()) {
+            perfTmpBox.getCenter(perfTmpCenter);
+            return [perfTmpCenter.x, perfTmpCenter.y, perfTmpCenter.z];
+          }
+        }
+      }
+      return null;
+    }
 
     function registerExperience(def) {
       const check = Validator.validateExperience(def);
@@ -116,7 +207,8 @@
 
       camCtrl = CameraCtrl.createController(THREE, {
         fov: 46,
-        aspect: Math.max(1, hostEl.clientWidth) / Math.max(1, hostEl.clientHeight)
+        aspect: Math.max(1, hostEl.clientWidth) / Math.max(1, hostEl.clientHeight),
+        targetResolver: resolveTargetPosition
       });
       scene.add(camCtrl.rig);
 
@@ -347,8 +439,12 @@
     }
 
     function unmountActive() {
+      if (cinematic) {
+        cinematic.stop("unmount");
+      }
       if (camCtrl) {
         camCtrl.stopTour("unmount");
+        camCtrl.cancelAction("unmount");
         camCtrl.setFreeFly(false);
       }
       if (activeCtx && typeof activeCtx.dispose === "function") {
@@ -374,6 +470,14 @@
       const def = registry.get(id);
       if (!def) return Promise.reject(new Error("Unregistered experience: " + id));
       if (!ensureRenderer(host)) return Promise.reject(new Error("WebGL renderer unavailable"));
+
+      mountStartPerfMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+      waitingFirstFrame = true;
+      frameBufCount = 0;
+      frameBufIdx = 0;
+      totalFrames = 0;
+      maxStallMs = 0;
+      lastRafWallMs = 0;
 
       unmountActive();
       activeExperience = def;
@@ -417,6 +521,11 @@
         emitPhase(label, dotColor) { callbacks.onPhaseChanged(label, dotColor); },
         emitAudioCue(cue, panX) { callbacks.onAudioCue(cue, panX); },
         emitStatus(status) { callbacks.onStatusChanged(status); },
+        emitEvent(name, payload) { if (cinematic) return cinematic.notifyEvent(name, payload); return false; },
+        getEntityObject(entityId) {
+          const ent = interactMgr ? interactMgr.getEntity(entityId) : null;
+          return ent && ent.meshes && ent.meshes[0] ? ent.meshes[0] : null;
+        },
         emitObserve(ev) { callbacks.onObserve(Object.assign({ experienceId: def.id }, ev)); }
       };
 
@@ -430,6 +539,16 @@
           applyQualitySettings();
           timeline.loadStages(def.stages, stageIdx || 0);
           applyStage(timeline.getCurrentStage(), timeline.getStageIndex());
+
+          const seq = typeof def.cinematicSequence === "function"
+            ? def.cinematicSequence(activeCtx)
+            : (Array.isArray(def.cinematicSequence) ? def.cinematicSequence : null);
+          if (cinematic && seq && seq.length > 0) {
+            cinematic.load(def.id, seq);
+          }
+
+          const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+          initDurationMs = Number((now - mountStartPerfMs).toFixed(2));
           callbacks.onStatusChanged({ loading: false });
           return activeCtx;
         })
@@ -441,7 +560,7 @@
 
     function applyStage(stage, idx) {
       if (!stage || !activeExperience) return;
-      if (stage.cameraPose) {
+      if (stage.cameraPose && (!cinematic || !cinematic.isPlaying())) {
         camCtrl.setDefaultPose(stage.cameraPose);
         camCtrl.flyTo(stage.cameraPose);
       }
@@ -465,8 +584,24 @@
     function startLoop() {
       const tick = () => {
         rafId = requestAnimationFrame(tick);
-        if (pausedWhenHidden && !vrMode) return;
+        if (pausedWhenHidden && !vrMode) {
+          lastRafWallMs = 0;
+          return;
+        }
+        const nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+        if (lastRafWallMs > 0) {
+          const frameMs = nowMs - lastRafWallMs;
+          frameTimesBuf[frameBufIdx] = frameMs;
+          frameBufIdx = (frameBufIdx + 1) % FRAME_SAMPLES_MAX;
+          if (frameBufCount < FRAME_SAMPLES_MAX) frameBufCount += 1;
+          if (frameMs > maxStallMs && totalFrames > 2) maxStallMs = frameMs;
+        }
+        lastRafWallMs = nowMs;
+
         const rawDt = Math.min(clock.getDelta(), 0.05);
+        if (cinematic && cinematic.isPlaying()) {
+          cinematic.step(rawDt);
+        }
         const dt = timeline.step(rawDt);
 
         if (camCtrl && camCtrl.isFreeFly() && pressedKeys.size > 0) {
@@ -484,8 +619,12 @@
 
         if (vrMode && hostEl) {
           const w = hostEl.clientWidth || 1, h = hostEl.clientHeight || 1, half = Math.floor(w / 2);
-          camCtrl.camera.aspect = (w / 2) / h;
-          camCtrl.camera.updateProjectionMatrix();
+          const vrAspect = (w / 2) / h;
+          if (Math.abs(vrAspect - lastVrAspect) > 0.001) {
+            lastVrAspect = vrAspect;
+            camCtrl.camera.aspect = vrAspect;
+            camCtrl.camera.updateProjectionMatrix();
+          }
           stereo.update(camCtrl.camera);
           renderer.setScissorTest(true);
           renderer.setViewport(0, 0, half, h); renderer.setScissor(0, 0, half, h);
@@ -496,20 +635,61 @@
         } else {
           renderer.render(scene, camCtrl.camera);
         }
+
+        totalFrames += 1;
+        if (waitingFirstFrame) {
+          waitingFirstFrame = false;
+          timeToFirstFrameMs = Number((nowMs - mountStartPerfMs).toFixed(2));
+        }
       };
       tick();
+    }
+
+    function getPerfStats() {
+      let sum = 0;
+      const samples = [];
+      for (let i = 0; i < frameBufCount; i++) {
+        const v = frameTimesBuf[i];
+        sum += v;
+        samples.push(v);
+      }
+      samples.sort((a, b) => a - b);
+      const avgFrameMs = frameBufCount > 0 ? sum / frameBufCount : 0;
+      const p95FrameMs = samples.length > 0 ? samples[Math.min(samples.length - 1, Math.floor(samples.length * 0.95))] : 0;
+      const mem = (typeof performance !== "undefined" && performance.memory)
+        ? Number((performance.memory.usedJSHeapSize / (1024 * 1024)).toFixed(2))
+        : null;
+      return {
+        experienceId: activeExperience ? activeExperience.id : null,
+        qualityTier: normalizeQualityTier(qualityTier),
+        initDurationMs,
+        timeToFirstFrameMs,
+        totalFrames,
+        avgFrameMs: Number(avgFrameMs.toFixed(2)),
+        avgFps: avgFrameMs > 0 ? Number((1000 / avgFrameMs).toFixed(1)) : 0,
+        p95FrameMs: Number(p95FrameMs.toFixed(2)),
+        maxStallMs: Number(maxStallMs.toFixed(2)),
+        jsHeapMB: mem,
+        drawCalls: renderer && renderer.info && renderer.info.render ? renderer.info.render.calls : 0,
+        triangles: renderer && renderer.info && renderer.info.render ? renderer.info.render.triangles : 0,
+        geometries: renderer && renderer.info && renderer.info.memory ? renderer.info.memory.geometries : 0,
+        textures: renderer && renderer.info && renderer.info.memory ? renderer.info.memory.textures : 0
+      };
     }
 
     function resize() {
       if (!renderer || !hostEl || !camCtrl) return;
       const w = hostEl.clientWidth || 1, h = hostEl.clientHeight || 1;
-      camCtrl.camera.aspect = vrMode ? (w / 2) / h : w / h;
+      const nextAspect = vrMode ? (w / 2) / h : w / h;
+      lastVrAspect = vrMode ? nextAspect : 0;
+      camCtrl.camera.aspect = nextAspect;
       camCtrl.camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     }
 
     function setVrMode(on) {
       vrMode = !!on;
+      lastVrAspect = 0;
       if (camCtrl) camCtrl.setVrMode(vrMode);
       resize();
     }
@@ -537,9 +717,31 @@
       if (activeCtx && typeof activeCtx.setBackdrop === "function") activeCtx.setBackdrop(kind);
     }
 
+    function startCinematic(opts2) {
+      if (!cinematic || !activeExperience) return { ok: false, reason: "No active experience" };
+      const st = cinematic.getState();
+      if (st === "COMPLETED" || st === "STOPPED" || st === "ERROR") {
+        const seq = typeof activeExperience.cinematicSequence === "function"
+          ? activeExperience.cinematicSequence(activeCtx)
+          : activeExperience.cinematicSequence;
+        if (!Array.isArray(seq) || !seq.length) return { ok: false, reason: "No cinematic sequence for experience" };
+        if (activeCtx && typeof activeCtx.resetCinematicState === "function") activeCtx.resetCinematicState();
+        cinematic.load(activeExperience.id, seq);
+      }
+      return cinematic.start(opts2);
+    }
+
+    function hasCinematic() {
+      return !!(activeExperience && (
+        (Array.isArray(activeExperience.cinematicSequence) && activeExperience.cinematicSequence.length > 0) ||
+        typeof activeExperience.cinematicSequence === "function"
+      ));
+    }
+
     function disposeAll() {
       if (rafId) cancelAnimationFrame(rafId);
       rafId = 0;
+      if (cinematic) cinematic.destroy();
       unmountActive();
       if (assetMgr) assetMgr.clearCache();
       if (renderer) {
@@ -564,6 +766,8 @@
       setLanguage,
       getLanguage() { return currentLang; },
       setPausedWhenHidden(flag) { pausedWhenHidden = !!flag; },
+      setNarrationAdapter(n) { narrationAdapter = n; },
+      setAudioAdapter(a) { audioAdapter = a; },
       setVrMode,
       applyHeadPose(w, x, y, z) { if (camCtrl) camCtrl.applyHeadPose(w, x, y, z); },
       recenterVr() { if (camCtrl) camCtrl.recenterVr(); },
@@ -578,17 +782,32 @@
       resetCamera() {
         const st = timeline.getCurrentStage();
         if (camCtrl) {
-          if (st && st.cameraPose) { camCtrl.stopTour("reset"); camCtrl.setFreeFly(false); camCtrl.flyTo(st.cameraPose); }
-          else camCtrl.reset();
+          if (st && st.cameraPose) {
+            camCtrl.stopTour("reset");
+            camCtrl.cancelAction("reset");
+            camCtrl.setFreeFly(false);
+            camCtrl.flyTo(st.cameraPose);
+          } else {
+            camCtrl.reset();
+          }
         }
       },
       startTour(frames) {
         if (!camCtrl) return;
+        if (cinematic && cinematic.isActive()) cinematic.stop("tour");
         camCtrl.startTour(frames, { onStop: () => callbacks.onTourStateChange(false) });
         callbacks.onTourStateChange(true);
       },
       stopTour() { if (camCtrl) camCtrl.stopTour("manual"); callbacks.onTourStateChange(false); },
       isTourPlaying() { return camCtrl ? camCtrl.isTourPlaying() : false; },
+      startCinematic,
+      pauseCinematic(reason) { return cinematic ? cinematic.pause(reason) : { ok: false, reason: "Cinematic engine unavailable" }; },
+      resumeCinematic() { return cinematic ? cinematic.resume() : { ok: false, reason: "Cinematic engine unavailable" }; },
+      stopCinematic(reason) { return cinematic ? cinematic.stop(reason) : { ok: false, reason: "Cinematic engine unavailable" }; },
+      getCinematicState() { return cinematic ? cinematic.getSnapshot() : { state: "STOPPED" }; },
+      hasCinematic,
+      notifyCinematicEvent(name, payload) { return cinematic ? cinematic.notifyEvent(name, payload) : false; },
+      cinematic,
       setFreeFly(on) { if (camCtrl) camCtrl.setFreeFly(on); },
       isFreeFly() { return camCtrl ? camCtrl.isFreeFly() : false; },
       getCameraController() { return camCtrl; },
@@ -603,6 +822,7 @@
         applyCurrentHighlights();
       },
       setBackdrop,
+      getPerfStats,
       simManager,
       timeline,
       getActiveContext() { return activeCtx; },

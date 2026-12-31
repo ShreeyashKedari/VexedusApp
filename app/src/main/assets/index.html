@@ -421,10 +421,44 @@
           <span class="phase-indicator" id="phaseDot"></span>
           <span id="phaseLabel">Ready</span>
         </div>
-        <button class="viewer-vr-btn" id="enterVr">
-          <svg class="ic ic-sm"><use href="#i-vr"/></svg>
-          <span id="enterVrText">VR VIEW</span>
-        </button>
+        <div class="viewer-top-actions">
+          <button class="viewer-cinema-btn hide" id="playCinemaBtn" title="Play autonomous cinematic lesson">
+            <svg class="ic ic-sm"><use href="#i-play"/></svg>
+            <span id="playCinemaText">Play Lesson</span>
+          </button>
+          <button class="viewer-vr-btn" id="enterVr">
+            <svg class="ic ic-sm"><use href="#i-vr"/></svg>
+            <span id="enterVrText">VR VIEW</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Minimal Unobstructed Cinematic Playback HUD (v2.1) -->
+      <div class="cinema-hud hide" id="cinemaHud" aria-live="polite">
+        <div class="cinema-hud-controls">
+          <span class="cinema-cue-badge" id="cinemaCueBadge">1 / 9</span>
+          <button class="cinema-ctrl-btn" id="cinemaPauseBtn" aria-label="Pause lesson">
+            <span id="cinemaPauseText">Pause</span>
+          </button>
+          <button class="cinema-ctrl-btn danger" id="cinemaExitBtn" aria-label="Stop autonomous lesson">
+            Exit
+          </button>
+        </div>
+        <div class="cinema-progress-track" aria-hidden="true">
+          <div class="cinema-progress-fill" id="cinemaProgressFill"></div>
+        </div>
+      </div>
+
+      <!-- Completion / Recoverable Error Overlay -->
+      <div class="cinema-done-card hide" id="cinemaDoneCard" role="status" aria-live="polite">
+        <div class="eyebrow" id="cinemaDoneEyebrow">LESSON COMPLETE</div>
+        <strong id="cinemaDoneTitle">Autonomous lesson finished</strong>
+        <small id="cinemaDoneSub">Explore freely, replay, or test your mastery.</small>
+        <div class="btn-row" style="margin-top:10px;justify-content:center">
+          <button class="btn btn-primary btn-sm" id="cinemaReplayBtn">Replay</button>
+          <button class="btn btn-secondary btn-sm" id="cinemaExploreBtn">Explore</button>
+          <button class="btn btn-secondary btn-sm" id="cinemaQuizBtn">Quiz</button>
+        </div>
       </div>
 
       <!-- Synchronized Live Caption Pill (2D Lab) -->
@@ -961,6 +995,7 @@
 <script src="engine/camera-controller.js"></script>
 <script src="engine/interaction-manager.js"></script>
 <script src="engine/timeline-engine.js"></script>
+<script src="engine/cinematic-engine.js"></script>
 <script src="engine/simulation-manager.js"></script>
 <script src="engine/experience-runtime.js"></script>
 <script src="experiences/heart-experience.js"></script>

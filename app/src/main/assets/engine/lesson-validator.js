@@ -78,6 +78,29 @@
       });
     }
 
+    if (Array.isArray(def.cinematicSequence)) {
+      const seen = new Set();
+      const validCam = new Set([
+        "approach", "orbit", "trackTarget", "dolly", "zoom",
+        "establishing", "closeUp", "flyThrough", "interpolate", "focus"
+      ]);
+      def.cinematicSequence.forEach((cue, i) => {
+        if (!cue || typeof cue !== "object") {
+          errors.push("Cinematic cue " + i + " must be an object");
+          return;
+        }
+        if (!cue.id || typeof cue.id !== "string") errors.push("Cinematic cue " + i + " missing id");
+        else if (seen.has(cue.id)) errors.push("Duplicate cinematic cue id: " + cue.id);
+        else seen.add(cue.id);
+        if (cue.camera && (!cue.camera.action || !validCam.has(cue.camera.action))) {
+          errors.push("Cinematic cue '" + (cue.id || i) + "' has invalid camera action");
+        }
+        if (cue.trigger === "event" && !cue.triggerEvent) {
+          errors.push("Cinematic cue '" + (cue.id || i) + "' missing triggerEvent");
+        }
+      });
+    }
+
     return {
       valid: errors.length === 0,
       errors,

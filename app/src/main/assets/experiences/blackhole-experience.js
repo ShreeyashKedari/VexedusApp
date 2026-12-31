@@ -276,6 +276,111 @@
     { pose: { pos: [-4.5, 1.5, 3.2], target: [0, 0, 0] }, durationSec: 4.0 }
   ];
 
+  // Autonomous v2.1 Cinematic Lesson Sequence (runs hands-free start to completion)
+  const cinematicSequence = [
+    {
+      id: "bh-cue-1-establish",
+      stageIndex: 0,
+      trigger: "immediate",
+      camera: { action: "establishing", target: [0, 0, 0], radius: 8.8, height: 3.8, startAngle: -0.55, endAngle: 0.15, durationSec: 4.2, easing: "easeInOutSine" },
+      actions: [{ name: "resetProbe" }, { name: "setMass", params: { massSolar: 10 } }],
+      narration: { mode: "stage", pauseAfterSec: 0.45 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 42
+    },
+    {
+      id: "bh-cue-2-horizon-approach",
+      stageIndex: 0,
+      trigger: "after-previous",
+      camera: { action: "approach", target: [0, 0, 0], distance: 4.1, height: 1.05, durationSec: 3.6, easing: "easeInOutCubic" },
+      narration: { mode: "none" },
+      waitFor: ["camera"],
+      timeoutSec: 12
+    },
+    {
+      id: "bh-cue-3-photon-orbit",
+      stageIndex: 1,
+      trigger: "after-previous",
+      camera: { action: "orbit", target: [0, 0, 0], radius: 5.2, height: 0.9, startAngle: 0.15, endAngle: 1.85, durationSec: 5.0, easing: "easeInOutSine" },
+      actions: [{ name: "setDiskVisible", params: { visible: false } }, { name: "setRaysVisible", params: { visible: true } }],
+      narration: { mode: "stage", pauseAfterSec: 0.4 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 42
+    },
+    {
+      id: "bh-cue-4-accretion-closeup",
+      stageIndex: 2,
+      trigger: "after-previous",
+      camera: { action: "closeUp", target: [0, 0, 0], toPos: [-2.4, 2.15, 5.2], durationSec: 4.0, easing: "easeOutCubic" },
+      actions: [{ name: "setRaysVisible", params: { visible: false } }, { name: "setDiskVisible", params: { visible: true } }],
+      narration: { mode: "stage", pauseAfterSec: 0.4 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 42
+    },
+    {
+      id: "bh-cue-5-spacetime-flythrough",
+      stageIndex: 3,
+      trigger: "after-previous",
+      camera: {
+        action: "flyThrough",
+        waypoints: [
+          [-2.4, 2.15, 5.2],
+          [2.8, 3.6, 5.6],
+          [5.4, 2.4, 1.8],
+          [1.6, 3.2, 7.6]
+        ],
+        target: [0, -0.3, 0],
+        durationSec: 5.6,
+        easing: "easeInOutSine"
+      },
+      actions: [{ name: "setGridVisible", params: { visible: true } }, { name: "setMass", params: { massSolar: 30 } }],
+      narration: { mode: "stage", pauseAfterSec: 0.35 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 44
+    },
+    {
+      id: "bh-cue-6-probe-launch",
+      stageIndex: 3,
+      trigger: "after-previous",
+      camera: { action: "dolly", offset: [0.0, 0.85, 0.9], target: [0, 0, 0], durationSec: 2.6, easing: "easeInOutCubic" },
+      actions: [{ name: "launchProbe", params: { probeRadiusRs: 4.0, tangentialSpeedC: 0.36 } }],
+      audio: { sfx: "orbitLaunch", panX: 0 },
+      narration: { mode: "none" },
+      waitFor: ["camera", "event:probe.settled"],
+      timeoutSec: 16,
+      onTimeout: "advance"
+    },
+    {
+      id: "bh-cue-7-probe-track",
+      stageIndex: 3,
+      trigger: "event",
+      triggerEvent: "probe.settled",
+      camera: { action: "trackTarget", targetId: "bh-probe", offset: [1.6, 1.7, 3.2], durationSec: 3.4, easing: "easeInOutSine" },
+      narration: { mode: "none" },
+      waitFor: ["camera"],
+      timeoutSec: 10
+    },
+    {
+      id: "bh-cue-8-time-dilation-zoom",
+      stageIndex: 4,
+      trigger: "after-previous",
+      camera: { action: "zoom", target: [0, 0, 0], distance: 4.8, fov: 36, durationSec: 3.8, easing: "easeInOutCubic" },
+      narration: { mode: "stage", pauseAfterSec: 0.5 },
+      waitFor: ["camera", "narration"],
+      timeoutSec: 42
+    },
+    {
+      id: "bh-cue-9-finale-interpolate",
+      stageIndex: 4,
+      trigger: "after-previous",
+      camera: { action: "interpolate", toPos: [0.2, 2.5, 9.2], toTarget: [0, -0.1, 0], fov: 46, durationSec: 3.6, easing: "easeInOutCubic" },
+      actions: [{ name: "setMass", params: { massSolar: 10 } }],
+      narration: { mode: "none" },
+      waitFor: ["camera"],
+      timeoutSec: 12
+    }
+  ];
+
   const experienceDef = {
     id: "blackhole",
     title: "Black Holes & Spacetime",
@@ -298,6 +403,7 @@
     structures,
     stages,
     tourKeyframes,
+    cinematicSequence,
     simulation: {
       id: "blackhole",
       title: "Schwarzschild & Probe Experiment",
@@ -407,7 +513,8 @@
       iscoRing.rotation.x = -Math.PI / 2;
       root.add(iscoRing);
 
-      // GLSL Accretion Disk with Doppler beaming
+      // GLSL Accretion Disk with Doppler beaming (lean tessellation for mobile GPU fill-rate)
+      const diskSegs = Math.min(72, qCfg.segments || 64);
       const diskMat = new THREE.ShaderMaterial({
         vertexShader: DISK_VERTEX,
         fragmentShader: DISK_FRAGMENT,
@@ -417,13 +524,13 @@
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending
       });
-      const diskMesh = new THREE.Mesh(new THREE.RingGeometry(1.45, 4.8, qCfg.segments || 96, 24), diskMat);
+      const diskMesh = new THREE.Mesh(new THREE.RingGeometry(1.45, 4.8, diskSegs, 12), diskMat);
       diskMesh.rotation.x = Math.PI / 2;
       root.add(diskMesh);
       interactMgr.registerEntity("bh-accretion-disk", diskMesh, ENTITY_META["bh-accretion-disk"]);
 
       // Flamm's Paraboloid Spacetime Embedding Grid
-      const gridGeo = new THREE.PlaneGeometry(14, 14, 34, 34);
+      const gridGeo = new THREE.PlaneGeometry(14, 14, 26, 26);
       gridGeo.rotateX(-Math.PI / 2);
       const gridMat = new THREE.MeshBasicMaterial({ color: 0x3d88b5, wireframe: true, transparent: true, opacity: 0.34 });
       const spacetimeGrid = new THREE.Mesh(gridGeo, gridMat);
@@ -487,6 +594,7 @@
       let lastOutcome = probeState.outcome;
       let trialPrediction = null;
       let trialCallback = null;
+      let droneSyncTimer = 0;
 
       function syncProbeVisual() {
         probeMesh.position.set(probeState.x, 0.08, probeState.z);
@@ -501,6 +609,13 @@
       }
       syncProbeVisual();
 
+      function resetProbeToParams() {
+        const p = simManager.getParams("blackhole");
+        probeState = { active: false, outcome: "ready", x: p.probeRadiusRs, z: 0, vx: 0, vz: 0, trail: [[p.probeRadiusRs, 0]], elapsed: 0 };
+        lastOutcome = "ready";
+        syncProbeVisual();
+      }
+
       setLabels([
         { id: "bh-horizon", title: "EVENT HORIZON", titleHi: "घटना क्षितिज", sub: "1.0 r_s causal boundary", subHi: "एक-तरफ़ा सीमा", labelPos: [-1.8, 1.35, 0], anchorPos: [-0.85, 0.45, 0], color: "#38cfc4" },
         { id: "bh-photon-sphere", title: "PHOTON SPHERE", titleHi: "फोटॉन गोलक", sub: "1.5 r_s unstable light orbit", subHi: "प्रकाश का अस्थिर पथ", labelPos: [2.1, 1.15, 0], anchorPos: [1.5, 0, 0], color: "#e5b567" },
@@ -510,6 +625,58 @@
       ]);
 
       return {
+        cinematicActions: {
+          setMass(params) {
+            const m = Math.max(3, Math.min(65, Number(params && params.massSolar) || 10));
+            simManager.setParam("blackhole", "massSolar", m);
+            deformGrid(m);
+          },
+          setGridVisible(params) {
+            spacetimeGrid.visible = !(params && params.visible === false);
+          },
+          setRaysVisible(params) {
+            raysGroup.visible = !!(params && params.visible);
+          },
+          setDiskVisible(params) {
+            diskMesh.visible = !(params && params.visible === false);
+          },
+          setProbeParams(params) {
+            if (params && typeof params.probeRadiusRs === "number") simManager.setParam("blackhole", "probeRadiusRs", params.probeRadiusRs);
+            if (params && typeof params.tangentialSpeedC === "number") simManager.setParam("blackhole", "tangentialSpeedC", params.tangentialSpeedC);
+            resetProbeToParams();
+          },
+          resetProbe() {
+            resetProbeToParams();
+          },
+          launchProbe(params) {
+            if (params && typeof params.probeRadiusRs === "number") simManager.setParam("blackhole", "probeRadiusRs", params.probeRadiusRs);
+            if (params && typeof params.tangentialSpeedC === "number") simManager.setParam("blackhole", "tangentialSpeedC", params.tangentialSpeedC);
+            const p = simManager.getParams("blackhole");
+            probeState = SimMgr
+              ? SimMgr.createBlackHoleProbeState(p)
+              : { active: true, x: p.probeRadiusRs, z: 0, vx: 0, vz: 0.7, trail: [[p.probeRadiusRs, 0]], outcome: "in-flight", elapsed: 0 };
+            lastOutcome = "in-flight";
+            trialPrediction = null;
+            trialCallback = null;
+            syncProbeVisual();
+            api.emitPhase(api.getLanguage() === "hi" ? "यान प्रक्षेपित" : "Probe In Flight", "#38cfc4");
+          }
+        },
+        getTargetPosition(targetId) {
+          if (targetId === "bh-probe") {
+            return [probeMesh.position.x, probeMesh.position.y, probeMesh.position.z];
+          }
+          if (targetId === "bh-horizon") return [0, 0, 0];
+          return null;
+        },
+        resetCinematicState() {
+          simManager.setParam("blackhole", "massSolar", 10);
+          deformGrid(10);
+          spacetimeGrid.visible = false;
+          raysGroup.visible = false;
+          diskMesh.visible = true;
+          resetProbeToParams();
+        },
         onQualityChange(cfg) {
           starInst.count = Math.min(maxStars, cfg.starCount || 950);
         },
@@ -547,7 +714,7 @@
             { label: "Probe", value: probeState.outcome }
           ];
         },
-        update(dt, simTime) {
+        update(dt, simTime, rawDt) {
           const params = simManager.getParams("blackhole");
           const m = Number(params.massSolar) || 10;
           const visualScale = 0.85 + Math.log10(Math.max(3, m) / 3) * 0.25;
@@ -559,7 +726,10 @@
           diskMat.uniforms.uTime.value = simTime;
           diskMat.uniforms.uMass.value = m;
 
-          if (AudioSys && typeof AudioSys.setDroneProximity === "function" && camera && typeof camera.getDistance === "function") {
+          // Throttle audio drone proximity smoothing (~12 Hz instead of every render tick)
+          droneSyncTimer += (rawDt || dt || 0);
+          if (droneSyncTimer >= 0.08 && AudioSys && typeof AudioSys.setDroneProximity === "function" && camera && typeof camera.getDistance === "function") {
+            droneSyncTimer = 0;
             const dist = camera.getDistance();
             const prox = Math.max(0, Math.min(1, 1 - (dist - 2.3) / 10.5));
             AudioSys.setDroneProximity(prox);
@@ -578,6 +748,11 @@
                 api.emitPhase(api.getLanguage() === "hi" ? "यान पलायन" : "Probe Escaped", "#56a0f5");
               } else if (probeState.outcome === "orbiting") {
                 api.emitPhase(api.getLanguage() === "hi" ? "स्थायी कक्षा" : "Stable / Precessing Orbit", "#38cfc4");
+              }
+              if (probeState.outcome === "captured" || probeState.outcome === "escaped" || probeState.outcome === "orbiting") {
+                if (typeof api.emitEvent === "function") {
+                  api.emitEvent("probe.settled", { outcome: probeState.outcome, x: probeState.x, z: probeState.z });
+                }
               }
               if (trialCallback && (probeState.outcome === "captured" || probeState.outcome === "escaped" || probeState.outcome === "orbiting")) {
                 const actual = probeState.outcome === "captured" ? "capture" : probeState.outcome === "escaped" ? "escape" : "orbit";

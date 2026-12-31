@@ -49,12 +49,17 @@
     let currentWords = [];
     let wordCursor = 0;
     let activeToken = 0;
+    let watchdogTimer = 0;
+    let activeRunCallbacks = null;
     let onStateCb = typeof opts.onState === "function" ? opts.onState : () => {};
     let onCaptionCb = typeof opts.onCaption === "function" ? opts.onCaption : () => {};
+    let onCompleteCb = typeof opts.onComplete === "function" ? opts.onComplete : () => {};
+    let onErrorCb = typeof opts.onError === "function" ? opts.onError : () => {};
 
     function clearTimers() {
       if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = 0; }
       if (wordTimer) { clearInterval(wordTimer); wordTimer = 0; }
+      if (watchdogTimer) { clearTimeout(watchdogTimer); watchdogTimer = 0; }
       if (activeClipEl) {
         try {
           activeClipEl.pause();
@@ -64,6 +69,20 @@
         } catch (_e) {}
         activeClipEl = null;
       }
+    }
+
+    function fireComplete() {
+      const runCbs = activeRunCallbacks;
+      activeRunCallbacks = null;
+      if (runCbs && typeof runCbs.onComplete === "function") runCbs.onComplete({ language, totalSentences: sentences.length });
+      onCompleteCb({ language, totalSentences: sentences.length });
+    }
+
+    function fireError(msg, recoverable) {
+      const runCbs = activeRunCallbacks;
+      if (!recoverable) activeRunCallbacks = null;
+      if (runCbs && typeof runCbs.onError === "function" && !recoverable) runCbs.onError(msg);
+      onErrorCb({ message: msg, recoverable: !!recoverable, language, sentenceIndex: index });
     }
 
     function emitState(msg) {
@@ -120,9 +139,22 @@
 
     function speakWithTtsFallback(text, token) {
       const langTag = language === "hi" ? "hi-IN" : "en-GB";
+      const words = text.split(/\s+/).filter(Boolean).length;
+      const estimatedMs = Math.max(2400, Math.round((words * 390) / Math.max(0.65, rate)));
+      // Safety watchdog prevents stalled TTS callbacks from permanently blocking cinematic progression
+      const armWatchdog = () => {
+        if (watchdogTimer) clearTimeout(watchdogTimer);
+        watchdogTimer = setTimeout(() => {
+          if (token !== activeToken || status !== "playing") return;
+          fireError("TTS callback delayed; advancing with captions", true);
+          advanceSentence();
+        }, Math.min(28000, estimatedMs + 6500));
+      };
+
       const b = getBridge();
       if (b && typeof b.speak === "function") {
         providerMode = "android-tts";
+        armWatchdog();
         if (typeof b.setSpeechRate === "function") b.setSpeechRate(rate);
         if (typeof b.setNarrationVolume === "function") b.setNarrationVolume(volume);
         if (typeof b.speakInLanguage === "function") {
@@ -137,6 +169,7 @@
       if (global.speechSynthesis && typeof global.SpeechSynthesisUtterance === "function") {
         try {
           providerMode = "web-speech";
+          armWatchdog();
           global.speechSynthesis.cancel();
           const u = new global.SpeechSynthesisUtterance(text);
           u.lang = langTag;
@@ -151,12 +184,13 @@
           };
           u.onerror = () => {
             if (token !== activeToken || status !== "playing") return;
+            fireError("Web Speech unavailable; falling back to captions", true);
             scheduleSilentAdvance(text, token);
           };
           global.speechSynthesis.speak(u);
           return;
         } catch (_e) {
-          // Fall through cleanly to synchronized timed captions
+          fireError("Web Speech threw; falling back to captions", true);
         }
       }
 
@@ -169,6 +203,7 @@
         clearTimers();
         onCaptionCb({ text: "", active: false, language });
         emitState(language === "hi" ? "पूर्ण हुआ" : "Completed");
+        fireComplete();
         return;
       }
 
@@ -222,6 +257,7 @@
       providerMode = "timed-captions";
       const words = text.split(/\s+/).length;
       const durationMs = Math.max(1800, Math.round((words * 340) / Math.max(0.65, rate)));
+      if (watchdogTimer) { clearTimeout(watchdogTimer); watchdogTimer = 0; }
       fallbackTimer = setTimeout(() => {
         if (token !== activeToken || status !== "playing") return;
         advanceSentence();
@@ -238,6 +274,7 @@
         index = 0;
         onCaptionCb({ text: "", active: false, language });
         emitState(language === "hi" ? "ऑडियो गाइड तैयार" : "Audio guide ready");
+        fireComplete();
       }
     }
 
@@ -249,11 +286,17 @@
       return sentences.length;
     }
 
-    function play(scriptText) {
+    function play(scriptText, playOpts) {
       if (typeof scriptText === "string" && scriptText.trim()) {
         load(scriptText, 0);
       }
-      if (sentences.length === 0) return;
+      activeRunCallbacks = playOpts && (typeof playOpts.onComplete === "function" || typeof playOpts.onError === "function")
+        ? { onComplete: playOpts.onComplete, onError: playOpts.onError }
+        : null;
+      if (sentences.length === 0) {
+        fireComplete();
+        return;
+      }
       speakCurrentSentence();
     }
 
@@ -277,6 +320,7 @@
 
     function stop(silent) {
       activeToken++;
+      activeRunCallbacks = null;
       status = "idle";
       clearTimers();
       const b = getBridge();
@@ -386,6 +430,14 @@
       advanceSentence();
     }
 
+    function handleNativeError(msg) {
+      if (status !== "playing") return;
+      const text = sentences[index] || "";
+      fireError(msg || "Native TTS error; switching to synced captions", true);
+      if (text) scheduleSilentAdvance(text, activeToken);
+      else advanceSentence();
+    }
+
     return {
       splitSentences,
       load,
@@ -405,9 +457,14 @@
       setVoice,
       handleNativeRange,
       handleNativeDone,
+      handleNativeError,
+      isPlaying() { return status === "playing"; },
+      isPaused() { return status === "paused"; },
       setCallbacks(cbs) {
         if (cbs && typeof cbs.onState === "function") onStateCb = cbs.onState;
         if (cbs && typeof cbs.onCaption === "function") onCaptionCb = cbs.onCaption;
+        if (cbs && typeof cbs.onComplete === "function") onCompleteCb = cbs.onComplete;
+        if (cbs && typeof cbs.onError === "function") onErrorCb = cbs.onError;
       },
       getState() {
         return { status, language, provider: providerMode, sentenceIndex: index, totalSentences: sentences.length, currentSentence: sentences[index] || "", rate, volume, voice: selectedVoice };

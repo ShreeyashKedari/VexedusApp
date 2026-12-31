@@ -512,6 +512,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
         }
 
         @JavascriptInterface
+        fun setPreferredOrientation(mode: String) {
+            runOnUiThread {
+                requestedOrientation = when (mode) {
+                    "landscape" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    "portrait" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun startHeadTracking() {
             runOnUiThread {
                 val sensor = rotationSensor
@@ -565,8 +576,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
                 put("hasHindiTts", hasHindiTts)
                 put("lowRamDevice", lowRam)
                 put("sdkInt", Build.VERSION.SDK_INT)
-                put("versionName", pkg?.versionName ?: "1.5")
-                put("versionCode", if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkg?.longVersionCode ?: 5L else 5L)
+                put("versionName", pkg?.versionName ?: "2.1")
+                put("versionCode", if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkg?.longVersionCode ?: 7L else 7L)
             }
             return json.toString()
         }
@@ -635,6 +646,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
     override fun onPause() {
         super.onPause()
         if (tracking) sensorManager.unregisterListener(this)
+        notifyJs("if(window.onAndroidPause)window.onAndroidPause();")
     }
 
     override fun onResume() {
@@ -643,6 +655,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener, SensorEventListene
             rotationSensor?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
         }
         applySystemChrome(lightSystemChrome)
+        notifyJs("if(window.onAndroidResume)window.onAndroidResume();")
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

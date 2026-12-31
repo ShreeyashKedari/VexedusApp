@@ -1754,5 +1754,127 @@ body.vr-active .lab-live-caption { display: none !important; }
   line-height: 1.4;
 }
 
+/* Autonomous Cinematic Playback HUD (v2.1) */
+.viewer-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  position: relative;
+  z-index: 4;
+}
+.viewer-cinema-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 207, 196, 0.55);
+  background: rgba(14, 34, 42, 0.88);
+  color: #5ce4d9;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+.viewer-cinema-btn:active { transform: scale(0.97); }
+.cinema-hud {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+.cinema-hud-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  pointer-events: auto;
+}
+.cinema-cue-badge {
+  margin-right: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(9, 16, 24, 0.74);
+  border: 1px solid rgba(180, 210, 232, 0.25);
+  color: #d6e6f5;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.cinema-ctrl-btn {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(190, 218, 240, 0.35);
+  background: rgba(10, 18, 28, 0.82);
+  color: #eef6ff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cinema-ctrl-btn.danger {
+  border-color: rgba(232, 104, 116, 0.55);
+  color: #ffadb5;
+}
+.cinema-progress-track {
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+.cinema-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38cfc4, #60a5fa);
+  transition: width 160ms linear;
+}
+.cinema-done-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 22;
+  width: min(90%, 310px);
+  padding: 18px 16px;
+  border-radius: var(--r-md);
+  background: rgba(10, 18, 28, 0.94);
+  border: 1px solid rgba(56, 207, 196, 0.45);
+  text-align: center;
+  color: #f1f7fd;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+.cinema-done-card strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 1rem;
+}
+.cinema-done-card small {
+  display: block;
+  margin-top: 4px;
+  color: #a9c0d6;
+  font-size: 0.8rem;
+}
+.viewer-frame.cinema-active .viewer-top-strip {
+  opacity: 0.25;
+  transition: opacity 260ms ease;
+}
+.viewer-frame.cinema-active .viewer-top-strip:hover {
+  opacity: 1;
+}
+.viewer-frame.cinema-active .lab-live-caption {
+  bottom: 52px;
+}
+
+
 
 

@@ -18,10 +18,18 @@
 })(typeof globalThis !== "undefined" ? globalThis : window, function () {
   "use strict";
 
+  const EASINGS = {
+    linear(t) { return t; },
+    easeInOutSine(t) { return -(Math.cos(Math.PI * t) - 1) / 2; },
+    easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); },
+    easeInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  };
+
   function createController(THREE, options) {
     const opts = options || {};
     const rig = new THREE.Group();
-    const camera = new THREE.PerspectiveCamera(opts.fov || 46, opts.aspect || 1, 0.1, 180);
+    const baseFov = opts.fov || 46;
+    const camera = new THREE.PerspectiveCamera(baseFov, opts.aspect || 1, 0.1, 180);
     rig.add(camera);
 
     const posGoal = new THREE.Vector3(0, 0.1, 4.95);
@@ -57,12 +65,21 @@
     let freeYaw = 0;
     let freePitch = -0.1;
 
-    // Cinematic tour sequencer
+    // Cinematic tour sequencer (legacy non-lesson showcase loop)
     let tourFrames = [];
     let tourActive = false;
     let tourIndex = 0;
     let tourTimer = 0;
     let onTourStopCb = () => {};
+
+    // Autonomous cinematic choreography action runner (v2.1)
+    let activeAction = null;
+    let actionElapsed = 0;
+    let actionPaused = false;
+    let actionTokenCounter = 0;
+    let fovGoal = baseFov;
+    let fovCur = baseFov;
+    let targetResolver = typeof opts.targetResolver === "function" ? opts.targetResolver : null;
 
     // Pre-allocated scratch math objects (zero allocations in update loop)
     const tmpSensorQ = new THREE.Quaternion();
@@ -79,9 +96,64 @@
     const tmpBox = new THREE.Box3();
     const tmpCenter = new THREE.Vector3();
     const tmpSize = new THREE.Vector3();
+    const tmpA = new THREE.Vector3();
+    const tmpB = new THREE.Vector3();
+    const tmpC = new THREE.Vector3();
+    const tmpP0 = new THREE.Vector3();
+    const tmpP1 = new THREE.Vector3();
+    const tmpP2 = new THREE.Vector3();
+    const tmpP3 = new THREE.Vector3();
+    const actionFromPos = new THREE.Vector3();
+    const actionToPos = new THREE.Vector3();
+    const actionFromTarget = new THREE.Vector3();
+    const actionToTarget = new THREE.Vector3();
+    const actionOffset = new THREE.Vector3();
     let baseHeadQ = null;
 
     rig.position.copy(posGoal);
+
+    function clampPosToTarget(pos, target, floorY) {
+      tmpOffset.subVectors(pos, target);
+      const len = tmpOffset.length();
+      if (!Number.isFinite(len) || len < 0.0001) {
+        pos.set(target.x, target.y, target.z + minZ);
+      } else if (len < minZ) {
+        tmpOffset.multiplyScalar(minZ / len);
+        pos.copy(target).add(tmpOffset);
+      } else if (len > maxZ * 1.35) {
+        tmpOffset.multiplyScalar((maxZ * 1.35) / len);
+        pos.copy(target).add(tmpOffset);
+      }
+      if (typeof floorY === "number" && pos.y < floorY) pos.y = floorY;
+    }
+
+    function evalCatmullRom(out, pts, t) {
+      const n = pts.length;
+      if (n === 0) return out.set(0, 0, minZ);
+      if (n === 1) return out.set(pts[0][0], pts[0][1], pts[0][2]);
+      const scaled = Math.max(0, Math.min(1, t)) * (n - 1);
+      const seg = Math.min(n - 2, Math.floor(scaled));
+      const u = scaled - seg;
+      const u2 = u * u;
+      const u3 = u2 * u;
+
+      const i0 = Math.max(0, seg - 1);
+      const i1 = seg;
+      const i2 = Math.min(n - 1, seg + 1);
+      const i3 = Math.min(n - 1, seg + 2);
+
+      tmpP0.set(pts[i0][0], pts[i0][1], pts[i0][2]);
+      tmpP1.set(pts[i1][0], pts[i1][1], pts[i1][2]);
+      tmpP2.set(pts[i2][0], pts[i2][1], pts[i2][2]);
+      tmpP3.set(pts[i3][0], pts[i3][1], pts[i3][2]);
+
+      out.set(
+        0.5 * ((2 * tmpP1.x) + (-tmpP0.x + tmpP2.x) * u + (2 * tmpP0.x - 5 * tmpP1.x + 4 * tmpP2.x - tmpP3.x) * u2 + (-tmpP0.x + 3 * tmpP1.x - 3 * tmpP2.x + tmpP3.x) * u3),
+        0.5 * ((2 * tmpP1.y) + (-tmpP0.y + tmpP2.y) * u + (2 * tmpP0.y - 5 * tmpP1.y + 4 * tmpP2.y - tmpP3.y) * u2 + (-tmpP0.y + 3 * tmpP1.y - 3 * tmpP2.y + tmpP3.y) * u3),
+        0.5 * ((2 * tmpP1.z) + (-tmpP0.z + tmpP2.z) * u + (2 * tmpP0.z - 5 * tmpP1.z + 4 * tmpP2.z - tmpP3.z) * u2 + (-tmpP0.z + 3 * tmpP1.z - 3 * tmpP2.z + tmpP3.z) * u3)
+      );
+      return out;
+    }
 
     function syncSphericalFromPosGoal() {
       tmpOffset.subVectors(posGoal, targetGoal);
@@ -171,6 +243,165 @@
 
     function yieldToUserInput() {
       if (tourActive) stopTour("user-input");
+      if (activeAction) cancelAction("user-input");
+    }
+
+    function cancelAction(reason) {
+      if (!activeAction) return;
+      const done = activeAction.onCancel;
+      activeAction = null;
+      actionElapsed = 0;
+      actionPaused = false;
+      fovGoal = baseFov;
+      if (typeof done === "function") done(reason || "cancelled");
+    }
+
+    function setActionPaused(paused) {
+      actionPaused = !!paused;
+    }
+
+    function resolveTargetVec(spec, out) {
+      if (spec.targetId && targetResolver) {
+        const res = targetResolver(spec.targetId);
+        if (res && typeof res.x === "number") {
+          return out.set(res.x, res.y, res.z);
+        }
+        if (Array.isArray(res) && res.length === 3) {
+          return out.set(res[0], res[1], res[2]);
+        }
+      }
+      if (spec.entityId && targetResolver) {
+        const res = targetResolver(spec.entityId);
+        if (res && typeof res.x === "number") return out.set(res.x, res.y, res.z);
+        if (Array.isArray(res) && res.length === 3) return out.set(res[0], res[1], res[2]);
+      }
+      if (Array.isArray(spec.target) && spec.target.length === 3) {
+        return out.set(spec.target[0], spec.target[1], spec.target[2]);
+      }
+      return out.copy(targetGoal);
+    }
+
+    function playAction(spec, callbacks) {
+      if (!spec || typeof spec !== "object" || !spec.action) return false;
+      const valid = {
+        approach: true, orbit: true, trackTarget: true, dolly: true, zoom: true,
+        establishing: true, closeUp: true, flyThrough: true, interpolate: true, focus: true
+      };
+      if (!valid[spec.action]) return false;
+
+      // Prevent overlapping camera sequences
+      stopTour("choreography");
+      if (activeAction) cancelAction("replaced");
+      freeFlyMode = false;
+      autoRotate = false;
+
+      const token = ++actionTokenCounter;
+      const cbs = callbacks || {};
+      const dur = Math.max(0.05, Number(spec.durationSec) || 2.8);
+      const easingFn = EASINGS[spec.easing] || EASINGS.easeInOutCubic;
+
+      actionFromPos.copy(rig.position);
+      actionFromTarget.copy(targetCur);
+      resolveTargetVec(spec, actionToTarget);
+      if (Array.isArray(spec.fromPos) && spec.fromPos.length === 3) {
+        actionFromPos.set(spec.fromPos[0], spec.fromPos[1], spec.fromPos[2]);
+      }
+      if (Array.isArray(spec.fromTarget) && spec.fromTarget.length === 3) {
+        actionFromTarget.set(spec.fromTarget[0], spec.fromTarget[1], spec.fromTarget[2]);
+      }
+
+      if (spec.action === "orbit" || spec.action === "establishing") {
+        const radius = Math.max(minZ, Math.min(maxZ, Number(spec.radius) || rig.position.distanceTo(actionToTarget) || 6.5));
+        const height = typeof spec.height === "number" ? spec.height : (spec.action === "establishing" ? 3.4 : rig.position.y);
+        const curAngle = Math.atan2(actionFromPos.x - actionToTarget.x, actionFromPos.z - actionToTarget.z);
+        const startA = typeof spec.startAngle === "number" ? spec.startAngle : curAngle;
+        const endA = typeof spec.endAngle === "number" ? spec.endAngle : (startA + (spec.action === "establishing" ? 0.85 : Math.PI * 0.75));
+        actionToPos.set(
+          actionToTarget.x + Math.sin(endA) * radius,
+          height,
+          actionToTarget.z + Math.cos(endA) * radius
+        );
+        actionOffset.set(startA, endA, radius);
+      } else if (spec.action === "approach" || spec.action === "closeUp") {
+        const targetDist = Math.max(minZ, Math.min(maxZ, Number(spec.distance) || (spec.action === "closeUp" ? minZ + 0.55 : minZ + 1.8)));
+        if (Array.isArray(spec.toPos) && spec.toPos.length === 3) {
+          actionToPos.set(spec.toPos[0], spec.toPos[1], spec.toPos[2]);
+        } else {
+          tmpOffset.subVectors(actionFromPos, actionToTarget);
+          if (tmpOffset.length() < 0.01) tmpOffset.set(0, 0.35, 1);
+          tmpOffset.normalize().multiplyScalar(targetDist);
+          actionToPos.copy(actionToTarget).add(tmpOffset);
+          if (typeof spec.height === "number") actionToPos.y = spec.height;
+        }
+        clampPosToTarget(actionToPos, actionToTarget, spec.floorY);
+      } else if (spec.action === "dolly") {
+        if (Array.isArray(spec.toPos) && spec.toPos.length === 3) {
+          actionToPos.set(spec.toPos[0], spec.toPos[1], spec.toPos[2]);
+        } else if (Array.isArray(spec.offset) && spec.offset.length === 3) {
+          actionToPos.set(actionFromPos.x + spec.offset[0], actionFromPos.y + spec.offset[1], actionFromPos.z + spec.offset[2]);
+        } else {
+          actionToPos.copy(actionFromPos);
+        }
+        if (spec.lockLookOffset) {
+          actionToTarget.set(
+            actionFromTarget.x + (actionToPos.x - actionFromPos.x),
+            actionFromTarget.y + (actionToPos.y - actionFromPos.y),
+            actionFromTarget.z + (actionToPos.z - actionFromPos.z)
+          );
+        }
+      } else if (spec.action === "zoom") {
+        const desiredDist = Math.max(minZ, Math.min(maxZ, Number(spec.distance) || rig.position.distanceTo(actionToTarget)));
+        tmpOffset.subVectors(actionFromPos, actionToTarget);
+        if (tmpOffset.length() < 0.01) tmpOffset.set(0, 0.2, 1);
+        tmpOffset.normalize().multiplyScalar(desiredDist);
+        actionToPos.copy(actionToTarget).add(tmpOffset);
+        if (typeof spec.fov === "number") {
+          fovGoal = Math.max(24, Math.min(72, spec.fov));
+        }
+      } else if (spec.action === "interpolate" || spec.action === "focus") {
+        if (Array.isArray(spec.toPos) && spec.toPos.length === 3) {
+          actionToPos.set(spec.toPos[0], spec.toPos[1], spec.toPos[2]);
+        } else {
+          const dist = Math.max(minZ, Math.min(maxZ, Number(spec.distance) || 4.2));
+          tmpOffset.subVectors(actionFromPos, actionToTarget);
+          if (tmpOffset.length() < 0.01) tmpOffset.set(0, 0.25, 1);
+          tmpOffset.normalize().multiplyScalar(dist);
+          actionToPos.copy(actionToTarget).add(tmpOffset);
+        }
+        clampPosToTarget(actionToPos, actionToTarget, spec.floorY);
+      } else if (spec.action === "trackTarget") {
+        const off = Array.isArray(spec.offset) && spec.offset.length === 3 ? spec.offset : [2.4, 1.8, 3.6];
+        actionOffset.set(off[0], off[1], off[2]);
+      } else if (spec.action === "flyThrough") {
+        const wps = Array.isArray(spec.waypoints) ? spec.waypoints : [];
+        if (wps.length < 2) return false;
+      }
+
+      if (typeof spec.fov === "number" && spec.action !== "zoom") {
+        fovGoal = Math.max(24, Math.min(72, spec.fov));
+      } else if (spec.action !== "zoom" && !spec.keepFov) {
+        fovGoal = baseFov;
+      }
+
+      // When transitioning object-orbit subjects, smoothly zero subject spin so camera coordinates remain exact
+      if (orbitMode === "object") {
+        targetRotY = 0;
+        targetRotX = 0;
+      }
+
+      activeAction = {
+        token,
+        spec,
+        action: spec.action,
+        durationSec: dur,
+        easingFn,
+        floorY: typeof spec.floorY === "number" ? spec.floorY : undefined,
+        onComplete: typeof cbs.onComplete === "function" ? cbs.onComplete : null,
+        onCancel: typeof cbs.onCancel === "function" ? cbs.onCancel : null
+      };
+      actionElapsed = 0;
+      actionPaused = false;
+      return true;
     }
 
     function orbitBy(dx, dy) {
@@ -247,6 +478,7 @@
       freeFlyMode = !!on;
       if (freeFlyMode) {
         stopTour("free-fly");
+        cancelAction("free-fly");
         tmpEuler.setFromQuaternion(rig.quaternion, "YXZ");
         freeYaw = tmpEuler.y;
         freePitch = Math.max(-1.25, Math.min(1.25, tmpEuler.x));
@@ -257,6 +489,7 @@
 
     function startTour(frames, callbacks) {
       if (!Array.isArray(frames) || frames.length === 0) return;
+      cancelAction("tour");
       tourFrames = frames.slice();
       tourActive = true;
       tourIndex = 0;
@@ -314,7 +547,69 @@
       const safeDt = Math.min(Math.max(dt || 0, 0), 0.1);
       const damp = 1 - Math.exp(-safeDt * 5.2);
 
-      if (tourActive && tourFrames.length > 0 && !userInteracting && !vrMode) {
+      // Update active autonomous choreography action (zero allocations)
+      if (activeAction && !actionPaused) {
+        actionElapsed += safeDt;
+        const rawT = Math.min(1, actionElapsed / activeAction.durationSec);
+        const e = activeAction.easingFn(rawT);
+        const spec = activeAction.spec;
+
+        if (activeAction.action === "orbit" || activeAction.action === "establishing") {
+          const startA = actionOffset.x;
+          const endA = actionOffset.y;
+          const radius = actionOffset.z;
+          const ang = startA + (endA - startA) * e;
+          const hStart = actionFromPos.y;
+          const hEnd = actionToPos.y;
+          posGoal.set(
+            actionToTarget.x + Math.sin(ang) * radius,
+            hStart + (hEnd - hStart) * e,
+            actionToTarget.z + Math.cos(ang) * radius
+          );
+          targetGoal.lerpVectors(actionFromTarget, actionToTarget, e);
+        } else if (activeAction.action === "flyThrough") {
+          evalCatmullRom(tmpA, spec.waypoints, e);
+          posGoal.copy(tmpA);
+          if (spec.lookAhead && rawT < 0.98) {
+            evalCatmullRom(tmpB, spec.waypoints, Math.min(1, e + 0.08));
+            targetGoal.lerp(tmpB, 0.45);
+          } else {
+            resolveTargetVec(spec, tmpC);
+            targetGoal.lerpVectors(actionFromTarget, tmpC, e);
+          }
+          clampPosToTarget(posGoal, targetGoal, activeAction.floorY);
+        } else if (activeAction.action === "trackTarget") {
+          resolveTargetVec(spec, tmpA);
+          targetGoal.copy(tmpA);
+          posGoal.set(
+            tmpA.x + actionOffset.x,
+            tmpA.y + actionOffset.y,
+            tmpA.z + actionOffset.z
+          );
+          clampPosToTarget(posGoal, targetGoal, activeAction.floorY);
+        } else {
+          posGoal.lerpVectors(actionFromPos, actionToPos, e);
+          targetGoal.lerpVectors(actionFromTarget, actionToTarget, e);
+        }
+
+        if (orbitMode === "camera") {
+          syncSphericalFromPosGoal();
+        }
+
+        if (rawT >= 1 && activeAction.action !== "trackTarget") {
+          const doneCb = activeAction.onComplete;
+          activeAction = null;
+          actionElapsed = 0;
+          if (typeof doneCb === "function") doneCb();
+        } else if (rawT >= 1 && activeAction.action === "trackTarget") {
+          const doneCb = activeAction.onComplete;
+          activeAction = null;
+          actionElapsed = 0;
+          if (typeof doneCb === "function") doneCb();
+        }
+      }
+
+      if (tourActive && tourFrames.length > 0 && !userInteracting && !vrMode && !activeAction) {
         const curFrame = tourFrames[tourIndex];
         const dur = (curFrame && curFrame.durationSec) || 4.0;
         tourTimer += safeDt;
@@ -327,7 +622,7 @@
         }
       }
 
-      if (autoRotate && !vrMode && !userInteracting && !freeFlyMode && !tourActive) {
+      if (autoRotate && !vrMode && !userInteracting && !freeFlyMode && !tourActive && !activeAction) {
         if (orbitMode === "camera") {
           camYawGoal += safeDt * 0.22;
           applySphericalToPosGoal();
@@ -356,19 +651,28 @@
         secondaryGroup.rotation.x = curRotX;
       }
 
+      // Smooth FOV interpolation (only updates projection matrix when changed meaningfully)
+      if (Math.abs(fovGoal - fovCur) > 0.05) {
+        fovCur += (fovGoal - fovCur) * damp;
+        camera.fov = fovCur;
+        if (typeof camera.updateProjectionMatrix === "function") camera.updateProjectionMatrix();
+      }
+
       if (freeFlyMode && !vrMode) {
         rig.position.lerp(posGoal, damp);
         tmpEuler.set(freePitch, freeYaw, 0, "YXZ");
         tmpTargetQ.setFromEuler(tmpEuler);
         rig.quaternion.slerp(tmpTargetQ, damp);
       } else {
-        rig.position.lerp(posGoal, damp);
-        targetCur.lerp(targetGoal, damp);
+        const followRate = activeAction && activeAction.action === "trackTarget" ? (1 - Math.exp(-safeDt * 8.5)) : damp;
+        rig.position.lerp(posGoal, followRate);
+        targetCur.lerp(targetGoal, followRate);
         tmpLookMat.lookAt(rig.position, targetCur, tmpWorldUp);
         tmpTargetQ.setFromRotationMatrix(tmpLookMat);
-        rig.quaternion.slerp(tmpTargetQ, damp);
+        rig.quaternion.slerp(tmpTargetQ, followRate);
       }
 
+      // Coexist cleanly with VR head tracking: rig handles choreography pose, child camera holds head delta quaternion
       if (vrMode) {
         camera.quaternion.copy(headDeltaQ);
       } else {
@@ -383,6 +687,12 @@
       setDefaultPose,
       reset,
       focusOnObject,
+      playAction,
+      cancelAction,
+      setActionPaused,
+      isActionActive() { return !!activeAction; },
+      getActiveAction() { return activeAction ? { action: activeAction.action, elapsed: actionElapsed, durationSec: activeAction.durationSec } : null; },
+      setTargetResolver(fn) { targetResolver = typeof fn === "function" ? fn : null; },
       orbitBy,
       panBy,
       zoomBy,
@@ -406,9 +716,9 @@
         if (userInteracting) yieldToUserInput();
       },
       getDistance() { return rig.position.distanceTo(targetCur); },
-      getState() { return { rotY: curRotY, rotX: curRotX, dist: rig.position.distanceTo(targetCur), vrMode, freeFlyMode, tourActive, orbitMode }; }
+      getState() { return { rotY: curRotY, rotX: curRotX, dist: rig.position.distanceTo(targetCur), fov: fovCur, vrMode, freeFlyMode, tourActive, actionActive: !!activeAction, orbitMode }; }
     };
   }
 
-  return { createController };
+  return { createController, EASINGS };
 });

@@ -21,6 +21,7 @@
   "use strict";
 
   const RIVER_VERTEX = `
+    precision mediump float;
     varying vec2 vUv;
     varying vec3 vWorldPos;
     uniform float uTime;

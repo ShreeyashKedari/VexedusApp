@@ -68,8 +68,8 @@
     ttsReady: false,
     hasHindiTts: false,
     sdkInt: 0,
-    versionName: "2.0",
-    versionCode: 6
+    versionName: "2.1",
+    versionCode: 7
   };
 
   function resolveQualityTier() {
@@ -262,6 +262,11 @@
       },
       onStatusChanged(st) { handleRuntimeStatus(st); },
       onTourStateChange() { syncToolButtons(); },
+      onCinematicState(snap) { handleCinematicStateUI(snap); },
+      onCinematicCue(cue, idx, total) { handleCinematicCueUI(cue, idx, total); },
+      onCinematicProgress(snap) { handleCinematicProgressUI(snap); },
+      onCinematicComplete(snap) { handleCinematicCompleteUI(snap); },
+      onCinematicError(err) { handleCinematicErrorUI(err); },
       onAudioCue(cue, panX) {
         if (!cue || prefs.muted) return;
         if (cue === "raySelect") {
@@ -495,6 +500,7 @@
     const prev = currentView;
     if (prev === "lab" && id !== "lab") {
       if (vrMode) setVr(false);
+      if (runtime && typeof runtime.stopCinematic === "function") runtime.stopCinematic("navigation");
       stopVoice();
       sound.stopSceneAudio();
       if (telemetryTimer) { clearInterval(telemetryTimer); telemetryTimer = 0; }
@@ -561,6 +567,13 @@
   function goBack() {
     if (vrMode) {
       setVr(false);
+      feedback("toggleOff", "tap");
+      return true;
+    }
+    if (runtime && typeof runtime.getCinematicState === "function" && runtime.getCinematicState().state !== "STOPPED" && runtime.getCinematicState().state !== "READY" && runtime.getCinematicState().state !== "COMPLETED") {
+      runtime.stopCinematic("back");
+      const b = bridge();
+      if (b && typeof b.setPreferredOrientation === "function") b.setPreferredOrientation("unspecified");
       feedback("toggleOff", "tap");
       return true;
     }
@@ -1582,6 +1595,9 @@
     }
   }) : null;
 
+  if (runtime && typeof runtime.setNarrationAdapter === "function") runtime.setNarrationAdapter(narration);
+  if (runtime && typeof runtime.setAudioAdapter === "function") runtime.setAudioAdapter(sound);
+
   function speakText(text) {
     if (!narration) return;
     narration.setLanguage(prefs.language);
@@ -1622,6 +1638,7 @@
   };
   window.onSpeechError = (msg) => {
     if ($("narrationStatus")) $("narrationStatus").textContent = msg || "Caption sync mode active";
+    if (narration && typeof narration.handleNativeError === "function") narration.handleNativeError(msg);
   };
   window.onSpeechRange = (start, end) => {
     if (narration) narration.handleNativeRange(start, end);
@@ -2331,6 +2348,7 @@
   /* ---------------------- Virtual Experiment & Telemetry ---------------------- */
   let selectedTrialPrediction = null;
 
+  let lastTelemetryHtml = "";
   function updateTelemetryTiles() {
     const grid = $("expTelemetryGrid");
     if (!grid || !runtime) return;
@@ -2338,7 +2356,11 @@
     if (!ctx || typeof ctx.getTelemetryReadout !== "function") return;
     const items = ctx.getTelemetryReadout();
     if (!Array.isArray(items) || !items.length) return;
-    grid.innerHTML = items.map((t) => `<div class="telemetry-tile"><span>${t.label}</span><strong>${t.value}</strong></div>`).join("");
+    const nextHtml = items.map((t) => `<div class="telemetry-tile"><span>${t.label}</span><strong>${t.value}</strong></div>`).join("");
+    if (nextHtml !== lastTelemetryHtml) {
+      lastTelemetryHtml = nextHtml;
+      grid.innerHTML = nextHtml;
+    }
   }
 
   function startTelemetryLoop() {
@@ -2828,6 +2850,15 @@
         const curStage = getStagesFor("chemistry")[getStageIndex("chemistry")];
         chemReactionActive = !!(curStage && curStage.mode === "reaction");
       }
+      const playBtn = $("playCinemaBtn");
+      if (playBtn) {
+        const canCine = typeof runtime.hasCinematic === "function" && runtime.hasCinematic();
+        playBtn.classList.toggle("hide", !canCine);
+        if ($("playCinemaText")) $("playCinemaText").textContent = prefs.language === "hi" ? "पाठ चलाएँ" : "Play Lesson";
+      }
+      if ($("cinemaDoneCard")) $("cinemaDoneCard").classList.add("hide");
+      if ($("cinemaHud")) $("cinemaHud").classList.add("hide");
+      if ($("viewer")) $("viewer").classList.remove("cinema-active");
       sound.setAmbience(prefs.ambienceEnabled && !labStudyOnly ? (def.ambience || "none") : "none");
       sound.setMusicActive(!!prefs.musicEnabled && !labStudyOnly);
       syncToolButtons();
@@ -2836,6 +2867,153 @@
     }).catch((err) => {
       console.error(err);
       return null;
+    });
+  }
+
+  /* ---------------------- Autonomous Cinematic Playback UI (v2.1) ---------------------- */
+  function setOrientationPref(mode) {
+    const b = bridge();
+    if (b && typeof b.setPreferredOrientation === "function") b.setPreferredOrientation(mode);
+  }
+
+  function handleCinematicStateUI(snap) {
+    const hud = $("cinemaHud");
+    const doneCard = $("cinemaDoneCard");
+    const playBtn = $("playCinemaBtn");
+    const viewer = $("viewer");
+    const pauseTxt = $("cinemaPauseText");
+    const isHi = prefs.language === "hi";
+    if (!snap) return;
+
+    const active = snap.state === "PLAYING" || snap.state === "TRANSITIONING" || snap.state === "PAUSED";
+    if (viewer) viewer.classList.toggle("cinema-active", active);
+    if (hud) hud.classList.toggle("hide", !active);
+    if (playBtn && runtime && typeof runtime.hasCinematic === "function") {
+      playBtn.classList.toggle("hide", active || !runtime.hasCinematic());
+    }
+    if (pauseTxt) {
+      pauseTxt.textContent = snap.state === "PAUSED" ? (isHi ? "जारी" : "Resume") : (isHi ? "रोकें" : "Pause");
+    }
+    if (active && doneCard) doneCard.classList.add("hide");
+    if (snap.state === "STOPPED") {
+      setOrientationPref("unspecified");
+    }
+    syncToolButtons();
+  }
+
+  function handleCinematicCueUI(cue, idx, total) {
+    const isHi = prefs.language === "hi";
+    if ($("cinemaCueBadge")) $("cinemaCueBadge").textContent = (idx + 1) + " / " + total;
+    if (cue && typeof cue.stageIndex === "number") {
+      const stages = getStagesFor(activeExpId);
+      const st = stages[cue.stageIndex];
+      if (st) {
+        setStageIndex(activeExpId, cue.stageIndex);
+        if ($("labLessonMeta")) $("labLessonMeta").textContent = activeExpMeta().subject.toUpperCase() + (isHi ? ` · चरण ${cue.stageIndex + 1} / ${stages.length}` : ` · STAGE ${cue.stageIndex + 1} OF ${stages.length}`);
+        if ($("labLessonHeader")) $("labLessonHeader").textContent = loc(st, "title");
+        if ($("lessonCount")) $("lessonCount").textContent = isHi ? `चरण ${cue.stageIndex + 1} / ${stages.length}` : `STAGE ${cue.stageIndex + 1} OF ${stages.length}`;
+        if ($("lessonTitle")) $("lessonTitle").textContent = loc(st, "title");
+        if ($("lessonText")) $("lessonText").textContent = loc(st, "text");
+        if ($("lessonKey")) $("lessonKey").textContent = loc(st, "key");
+        if ($("phaseLabel")) $("phaseLabel").textContent = loc(st, "title");
+      }
+    }
+  }
+
+  function handleCinematicProgressUI(snap) {
+    if (!snap) return;
+    if ($("cinemaProgressFill")) $("cinemaProgressFill").style.width = Math.round((snap.progress || 0) * 100) + "%";
+  }
+
+  function handleCinematicCompleteUI(snap) {
+    const isHi = prefs.language === "hi";
+    const card = $("cinemaDoneCard");
+    if ($("cinemaProgressFill")) $("cinemaProgressFill").style.width = "100%";
+    if ($("cinemaDoneEyebrow")) $("cinemaDoneEyebrow").textContent = isHi ? "पाठ पूर्ण" : "LESSON COMPLETE";
+    if ($("cinemaDoneTitle")) $("cinemaDoneTitle").textContent = isHi ? "स्वचालित पाठ समाप्त हुआ" : "Autonomous lesson complete";
+    if ($("cinemaDoneSub")) {
+      $("cinemaDoneSub").textContent = isHi
+        ? `अवधि ${Math.round(snap.elapsedSec || 0)} से. · अब स्वतंत्र रूप से देखें, दोहराएँ या परीक्षा दें।`
+        : `Completed in ${Math.round(snap.elapsedSec || 0)}s · Explore freely, replay, or test mastery.`;
+    }
+    if (card) card.classList.remove("hide");
+    setOrientationPref("unspecified");
+    feedback("lessonDone", "complete");
+    const eng = activeNs(activeExpId);
+    if (eng) {
+      eng.observe({
+        conceptId: defaultConceptForExp(activeExpId),
+        activityId: activeExpId + "-cinematic",
+        type: "lesson.opened",
+        outcome: { completedAutonomous: true, elapsedSec: snap.elapsedSec || 0 }
+      });
+    }
+  }
+
+  function handleCinematicErrorUI(err) {
+    if (!err) return;
+    if (err.fatal) {
+      const card = $("cinemaDoneCard");
+      if ($("cinemaDoneEyebrow")) $("cinemaDoneEyebrow").textContent = "PLAYBACK ERROR";
+      if ($("cinemaDoneTitle")) $("cinemaDoneTitle").textContent = "Autonomous playback paused";
+      if ($("cinemaDoneSub")) $("cinemaDoneSub").textContent = err.message || "Unexpected playback error.";
+      if (card) card.classList.remove("hide");
+      setOrientationPref("unspecified");
+      feedback("error", "error");
+    } else {
+      showToast(err.message || "Recovered playback cue issue");
+    }
+  }
+
+  function startAutonomousLesson() {
+    if (!runtime) return;
+    if (labStudyOnly) setLabMode("3d", true);
+    sound.unlock();
+    if (narration) {
+      narration.setLanguage(prefs.language);
+      narration.setSpeed(prefs.voiceRate);
+      narration.setVolume(prefs.muted ? 0 : prefs.voiceVolume);
+      if (prefs.voiceName) narration.setVoice(prefs.voiceName);
+    }
+    if (vrMode) setOrientationPref("landscape");
+    const res = runtime.startCinematic();
+    if (!res || !res.ok) {
+      showToast((res && res.reason) || "No autonomous lesson available for this module");
+      return;
+    }
+    feedback("open", "confirm");
+  }
+
+  if ($("playCinemaBtn")) $("playCinemaBtn").addEventListener("click", () => setupLab().then(() => startAutonomousLesson()));
+  if ($("cinemaPauseBtn")) {
+    $("cinemaPauseBtn").addEventListener("click", () => {
+      if (!runtime) return;
+      const st = runtime.getCinematicState();
+      if (st.state === "PAUSED") runtime.resumeCinematic();
+      else runtime.pauseCinematic("manual");
+      feedback("toggleOn", "tap");
+    });
+  }
+  if ($("cinemaExitBtn")) {
+    $("cinemaExitBtn").addEventListener("click", () => {
+      if (runtime) runtime.stopCinematic("manual-exit");
+      setOrientationPref("unspecified");
+      feedback("toggleOff", "tap");
+    });
+  }
+  if ($("cinemaReplayBtn")) $("cinemaReplayBtn").addEventListener("click", () => startAutonomousLesson());
+  if ($("cinemaExploreBtn")) {
+    $("cinemaExploreBtn").addEventListener("click", () => {
+      if ($("cinemaDoneCard")) $("cinemaDoneCard").classList.add("hide");
+      if (runtime) runtime.stopCinematic("explore");
+      feedback("tap", "tap");
+    });
+  }
+  if ($("cinemaQuizBtn")) {
+    $("cinemaQuizBtn").addEventListener("click", () => {
+      if ($("cinemaDoneCard")) $("cinemaDoneCard").classList.add("hide");
+      if (runtime) runtime.stopCinematic("quiz");
+      navigate("quiz", { fresh: true });
     });
   }
 
@@ -2857,6 +3035,7 @@
 
     if (vrMode) {
       if (labStudyOnly) setLabMode("3d", true);
+      setOrientationPref("landscape");
       setupLab();
       if (runtime) runtime.setAutoRotate(false);
       if (b && typeof b.startHeadTracking === "function") b.startHeadTracking();
@@ -2868,7 +3047,7 @@
           context: { mode: "vr" }
         });
       }
-      if (cur) {
+      if (cur && !(runtime && runtime.getCinematicState && runtime.getCinematicState().state === "PLAYING")) {
         $("vrCaption").textContent = loc(cur, "title");
         $("vrCaption").classList.add("show");
         if (prefs.vrAutoNarrate) {
@@ -2877,6 +3056,7 @@
       }
       feedback("open", "confirm");
     } else {
+      setOrientationPref("unspecified");
       if (b && typeof b.stopHeadTracking === "function") b.stopHeadTracking();
       if (eng) {
         eng.observe({
@@ -2896,6 +3076,7 @@
   function changeVrLesson(delta) {
     const stages = getStagesFor(activeExpId);
     const nextIdx = setStageIndex(activeExpId, getStageIndex(activeExpId) + delta);
+    if (runtime && runtime.cinematic && runtime.cinematic.isActive()) runtime.stopCinematic("vr-skip");
     stopVoice();
     renderLesson();
     feedback("nav", "select");
@@ -2918,6 +3099,23 @@
     runtime.applyHeadPose(w, x, y, z);
   };
 
+  window.onAndroidPause = () => {
+    if (runtime && runtime.cinematic && runtime.cinematic.isPlaying()) {
+      runtime.pauseCinematic("android-pause");
+    } else if (!(runtime && runtime.cinematic && runtime.cinematic.isPaused())) {
+      stopVoice();
+    }
+    sound.suspend();
+    if (runtime) runtime.setPausedWhenHidden(true);
+  };
+
+  window.onAndroidResume = () => {
+    refreshDeviceState();
+    if (runtime && currentView === "lab") {
+      runtime.setPausedWhenHidden(false);
+    }
+  };
+
   /* ---------------------- Lifecycle & Scroll Polish ---------------------- */
   window.addEventListener("resize", () => {
     if (runtime && currentView === "lab") runtime.resize();
@@ -2930,7 +3128,11 @@
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      stopVoice();
+      if (runtime && runtime.cinematic && runtime.cinematic.isPlaying()) {
+        runtime.pauseCinematic("hidden");
+      } else if (!(runtime && runtime.cinematic && runtime.cinematic.isPaused())) {
+        stopVoice();
+      }
       sound.suspend();
       if (runtime) runtime.setPausedWhenHidden(true);
     } else {
@@ -2943,6 +3145,16 @@
       }
     }
   });
+
+  // Expose read-only diagnostics handle for automated profiling & E2E verification
+  window.__vexedusDebug = {
+    getPerfStats: () => (runtime && typeof runtime.getPerfStats === "function" ? runtime.getPerfStats() : null),
+    getCinematicState: () => (runtime && typeof runtime.getCinematicState === "function" ? runtime.getCinematicState() : null),
+    getCameraState: () => {
+      const c = runtime && typeof runtime.getCameraController === "function" ? runtime.getCameraController() : null;
+      return c ? c.getState() : null;
+    }
+  };
 
   /* ---------------------- Boot ---------------------- */
   document.addEventListener("pointerdown", () => sound.unlock(), { once: true, passive: true });
