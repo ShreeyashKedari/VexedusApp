@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0.0",
+  "project": "VEXEDUS",
+  "compression_policy": "uncompressed-glb",
+  "notes": "Records provenance, license, poly/texture budgets, rig/animation status, and Blender compatibility for all external and fixture 3D assets. External hero assets for Hydaspes and Black Hole are NOT yet sourced (Milestone C/D).",
+  "assets": [
+    {
+      "id": "heart-bodyparts3d-glb",
+      "role": "shipped-experience-primary",
+      "experience": "heart",
+      "path": "app/src/main/assets/heart.glb (downloaded at CI build time, not committed)",
+      "source_url": "https://github.com/organui/heart-3d/blob/c72ce6654ff8e282942f97750d3104f55ef4fc3d/public/models/heart.glb",
+      "license": "CC BY 4.0 (per README.md; verify embedded GLB copyright metadata in CI)",
+      "attribution": "OrganUI heart-3d using BodyParts3D source model, © Database Center for Life Science (DBCLS), CC BY 4.0. Source: https://github.com/organui/heart-3d (commit c72ce6654ff8e282942f97750d3104f55ef4fc3d).",
+      "format": "glb",
+      "compression": "uncompressed",
+      "poly_count": "unverified-in-repo (fetched at CI build time; >1 MB binary verified by CI)",
+      "texture_budget": "vertex/material colors; no external textures required",
+      "rig_status": "static",
+      "animations": [],
+      "named_nodes": [
+        "aortic-arch",
+        "ascending-aorta",
+        "left-atrium",
+        "left-coronary",
+        "left-ventricle",
+        "pulmonary-trunk",
+        "right-atrium",
+        "right-coronary",
+        "right-ventricle",
+        "superior-vena-cava",
+        "ventricular-wall"
+      ],
+      "android_tier": "all",
+      "blender_version": "upstream-external (not authored in VEXEDUS Blender pipeline)",
+      "shipped_in_apk": true,
+      "verification_status": "ci-node-list-verified; runtime shader beat applied procedurally"
+    },
+    {
+      "id": "pipeline-test-rig-fixture",
+      "role": "pipeline-test-fixture-only",
+      "experience": "none",
+      "path": "blender/fixtures/pipeline_test_rig.glb",
+      "source_url": "local://blender/make_test_rig.py",
+      "license": "Original project test fixture (MIT / VEXEDUS repository)",
+      "attribution": "Generated deterministically by blender/make_test_rig.py solely to validate Blender 4.0.2 -> .blend -> uncompressed .glb -> Three.js r128 SkinnedMesh/AnimationMixer pipeline.",
+      "format": "glb",
+      "compression": "uncompressed",
+      "poly_count": 140,
+      "texture_budget": "none (single Principled BSDF solid material)",
+      "rig_status": "skinned",
+      "animations": [
+        "FixtureWave"
+      ],
+      "android_tier": "low",
+      "blender_version": "4.0.2",
+      "shipped_in_apk": false,
+      "verification_status": "validated-uncompressed-glb (10380 bytes, 2 joints, 1 clip 1.0417s, zero errors)"
+    }
+  ]
+}

@@ -45,7 +45,9 @@ jobs:
           for f in app/src/main/assets/sound.js app/src/main/assets/audio/*.js app/src/main/assets/engine/*.js app/src/main/assets/experiences/*.js app/src/main/assets/neurosync/*.js app/src/main/assets/app.js; do
             node --check "$f"
           done
-          node --test tests/neurosync.test.js tests/v15-systems.test.js
+          node --test tests/neurosync.test.js tests/v15-systems.test.js tests/cinematic-engine.test.js tests/milestone-b.test.js
+          python3 blender/validate_manifest.py docs/assets-manifest.json
+          python3 blender/validate_glb.py blender/fixtures/pipeline_test_rig.glb --tier low --require-skin --require-animation
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:

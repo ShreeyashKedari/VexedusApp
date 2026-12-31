@@ -33,7 +33,8 @@
   /* ---------------------- Preferences & Device State ---------------------- */
   const DEFAULT_PREFS = {
     theme: "dark",             // "dark" | "light"
-    language: "en",            // "en" | "hi"
+    uiLanguage: "en",          // "en" | "hi" (interface chrome, labels & on-screen lesson text)
+    narrationLanguage: "en",   // "en" | "hi" (spoken TTS & synced captions; independent of UI)
     textScale: "standard",     // "standard" | "large" | "xl"
     highContrast: false,
     muted: false,
@@ -53,11 +54,19 @@
     labBackdrop: "light",      // "light" | "slate"
     vrCaptionSize: "standard", // "standard" | "large"
     vrAutoNarrate: true,
+    vrCountdownSec: 6,         // 5..10s headset-insertion countdown before autonomous VR
     defaultBeat: true,
     onboardingDone: false
   };
 
-  let prefs = Object.assign({}, DEFAULT_PREFS, readJson("vxPrefs", {}));
+  const savedPrefsRaw = readJson("vxPrefs", {});
+  let prefs = Object.assign({}, DEFAULT_PREFS, savedPrefsRaw);
+  // One-time migration for legacy saved prefs that stored a single `language` key.
+  if (savedPrefsRaw && savedPrefsRaw.language) {
+    if (!savedPrefsRaw.uiLanguage) prefs.uiLanguage = savedPrefsRaw.language === "hi" ? "hi" : "en";
+    if (!savedPrefsRaw.narrationLanguage) prefs.narrationLanguage = savedPrefsRaw.language === "hi" ? "hi" : "en";
+  }
+  delete prefs.language;
   let deviceState = {
     reducedMotion: false,
     systemHaptics: true,
@@ -122,9 +131,12 @@
 
   function applyPrefs() {
     const root = document.documentElement;
-    const lang = prefs.language === "hi" ? "hi" : "en";
-    prefs.language = lang;
-    root.lang = lang;
+    const uiLang = prefs.uiLanguage === "hi" ? "hi" : "en";
+    const narrLang = prefs.narrationLanguage === "hi" ? "hi" : "en";
+    prefs.uiLanguage = uiLang;
+    prefs.narrationLanguage = narrLang;
+    prefs.vrCountdownSec = Math.max(5, Math.min(10, Math.round(Number(prefs.vrCountdownSec) || 6)));
+    root.lang = uiLang;
     root.dataset.theme = prefs.theme;
     root.dataset.textScale = prefs.textScale;
     root.dataset.contrast = prefs.highContrast ? "high" : "normal";
@@ -138,11 +150,12 @@
 
     const qLang = $("quickLangBtn");
     if (qLang) {
-      qLang.dataset.lang = lang;
-      qLang.textContent = lang === "hi" ? "हिं" : "EN";
+      qLang.dataset.lang = uiLang;
+      qLang.textContent = uiLang === "hi" ? "हिं" : "EN";
+      qLang.title = "UI Language: " + (uiLang === "hi" ? "हिन्दी" : "English") + " (Narration: " + (narrLang === "hi" ? "हिन्दी" : "English") + ")";
     }
     document.querySelectorAll("#labLangCtrl button").forEach((b) => {
-      b.classList.toggle("active", b.dataset.lang === lang);
+      b.classList.toggle("active", b.dataset.lang === narrLang);
     });
     document.querySelectorAll("#labVoiceSpeedCtrl button").forEach((b) => {
       b.classList.toggle("active", Math.abs(Number(b.dataset.rate) - prefs.voiceRate) < 0.08);
@@ -162,8 +175,8 @@
     }
 
     if (narration) {
-      if (narration.getLanguage && narration.getLanguage() !== lang) {
-        narration.setLanguage(lang);
+      if (narration.getLanguage && narration.getLanguage() !== narrLang) {
+        narration.setLanguage(narrLang);
       }
       narration.setSpeed(prefs.voiceRate);
       narration.setVolume(prefs.muted ? 0 : prefs.voiceVolume);
@@ -173,7 +186,7 @@
     const b = bridge();
     if (b) {
       if (typeof b.setHapticsEnabled === "function") b.setHapticsEnabled(prefs.hapticsEnabled);
-      if (typeof b.setSpeechLanguage === "function") b.setSpeechLanguage(lang === "hi" ? "hi-IN" : "en-GB");
+      if (typeof b.setSpeechLanguage === "function") b.setSpeechLanguage(narrLang === "hi" ? "hi-IN" : "en-GB");
       if (typeof b.setSpeechRate === "function") b.setSpeechRate(prefs.voiceRate);
       if (typeof b.setNarrationVolume === "function") b.setNarrationVolume(prefs.muted ? 0 : prefs.voiceVolume);
       if (typeof b.setVoice === "function" && prefs.voiceName) b.setVoice(prefs.voiceName);
@@ -183,7 +196,8 @@
     if (runtime) {
       runtime.setQualityTier(resolveQualityTier());
       runtime.setBackdrop(prefs.labBackdrop);
-      if (typeof runtime.setLanguage === "function") runtime.setLanguage(lang);
+      if (typeof runtime.setLanguage === "function") runtime.setLanguage(uiLang);
+      if (typeof runtime.setNarrationLanguage === "function") runtime.setNarrationLanguage(narrLang);
     }
 
     const cap = $("vrCaption");
@@ -204,15 +218,23 @@
   let runtime = null;
   let narration = null;
   let vrMode = false;
+  let vrAutonomousActive = false;
+  let vrFlow = null;
   let pausedTimeline = false;
   let timelineSpeedIdx = 1; // index into [0.5, 1.0, 1.5]
   const TIMELINE_SPEEDS = [0.5, 1.0, 1.5];
 
-  const loc = (obj, field) => {
+  const uiLoc = (obj, field) => {
     if (!obj) return "";
-    if (prefs.language === "hi" && obj[field + "Hi"]) return obj[field + "Hi"];
+    if (prefs.uiLanguage === "hi" && obj[field + "Hi"]) return obj[field + "Hi"];
     return obj[field] || "";
   };
+  const narrationLoc = (obj, field) => {
+    if (!obj) return "";
+    if (prefs.narrationLanguage === "hi" && obj[field + "Hi"]) return obj[field + "Hi"];
+    return obj[field] || "";
+  };
+  const loc = uiLoc;
 
   const experiences = [
     { id: "heart", chipLabel: "Biology · Heart", eyebrow: "BIOLOGY · ANATOMY", title: "The Human Heart", titleHi: "मानव हृदय (Human Heart)", category: "anatomy", subject: "Biology", badge: "Active · Class XII HSC", icon: "i-heart", tone: "live", status: "live", desc: "Multi-part 3D heart anatomy, wet-tissue PBR muscle, cutaway chambers, instanced blood flow, 40–180 BPM & VR.", descHi: "मानव हृदय की संपूर्ण 3D संरचना, कक्ष, एक-तरफ़ा कपाट, रक्त प्रवाह और 40–180 BPM धड़कन प्रयोग।", meta: "6 stages · 3D & VR", estTime: "12 min", compLabel: "Components", compVal: "11 parts" },
@@ -551,7 +573,7 @@
       renderExperimentPanel();
       startTelemetryLoop();
       if (opts && opts.enterVr) {
-        setupLab().then(() => setTimeout(() => setVr(true), 80)).catch(() => {});
+        requestEnterVr();
       }
     }
   }
@@ -565,6 +587,11 @@
   }
 
   function goBack() {
+    if (vrFlow && vrFlow.isPending()) {
+      vrFlow.cancel("back");
+      feedback("toggleOff", "tap");
+      return true;
+    }
     if (vrMode) {
       setVr(false);
       feedback("toggleOff", "tap");
@@ -761,23 +788,23 @@
       ? Math.round((nsSummary.masteredCount / nsSummary.totalConcepts) * 100)
       : 0;
     const hr = new Date().getHours();
-    $("homeGreeting").textContent = prefs.language === "hi"
+    $("homeGreeting").textContent = prefs.uiLanguage === "hi"
       ? (hr < 12 ? "सुप्रभात।" : hr < 18 ? "सीखने के लिए तैयार?" : "शाम का अध्ययन सत्र।")
       : (hr < 12 ? "Good morning." : hr < 18 ? "Ready to explore." : "Evening study session.");
     if ($("homeSubjectBadge")) $("homeSubjectBadge").textContent = expMeta.subject.toUpperCase() + " · ACTIVE";
     $("homeHeroMeta").textContent = nextDec
       ? expMeta.subject.toUpperCase() + " · NEUROSYNC · " + nextDec.action.replace(/-/g, " ").toUpperCase()
       : expMeta.subject.toUpperCase() + " · STAGE " + (stageIdx + 1) + " OF " + Math.max(1, stages.length);
-    $("homeHeroTitle").textContent = (prefs.language === "hi" && stages[stageIdx])
+    $("homeHeroTitle").textContent = (prefs.uiLanguage === "hi" && stages[stageIdx])
       ? loc(stages[stageIdx], "title")
       : (nextDec ? nextDec.conceptTitle : (stages[stageIdx] ? loc(stages[stageIdx], "title") : loc(expMeta, "title")));
-    $("homeHeroDesc").textContent = (prefs.language === "hi" && stages[stageIdx])
+    $("homeHeroDesc").textContent = (prefs.uiLanguage === "hi" && stages[stageIdx])
       ? loc(stages[stageIdx], "text")
       : (nextDec ? nextDec.reason : (stages[stageIdx] ? loc(stages[stageIdx], "text") : loc(expMeta, "desc")));
-    $("homeResumeLabel").textContent = seen.size > 0 ? (prefs.language === "hi" ? "लैब जारी रखें" : "Resume Lab") : (prefs.language === "hi" ? "लैब शुरू करें" : "Start Lab");
+    $("homeResumeLabel").textContent = seen.size > 0 ? (prefs.uiLanguage === "hi" ? "लैब जारी रखें" : "Resume Lab") : (prefs.uiLanguage === "hi" ? "लैब शुरू करें" : "Start Lab");
     $("homeProgressPct").textContent = pct + "%";
     setRing($("homeProgressRing"), pct);
-    if ($("homeStepperHeading")) $("homeStepperHeading").textContent = loc(expMeta, "title") + (prefs.language === "hi" ? " · चरण" : " Path");
+    if ($("homeStepperHeading")) $("homeStepperHeading").textContent = loc(expMeta, "title") + (prefs.uiLanguage === "hi" ? " · चरण" : " Path");
 
     const best = bestScoreMap[activeExpId];
     if (nsSummary && nsSummary.activeMisconceptions > 0) {
@@ -1564,7 +1591,7 @@
   }
 
   narration = window.VexedusNarration ? window.VexedusNarration.createManager({
-    language: prefs.language,
+    language: prefs.narrationLanguage,
     getBridge: bridge,
     getAudio: () => sound,
     onState(st) {
@@ -1573,12 +1600,13 @@
       const lbl = $("speakLabel");
       const btn = $("speakBtn");
       const use = btn ? btn.querySelector("use") : null;
-      const isHi = prefs.language === "hi";
-      if (lbl) lbl.textContent = playing ? (isHi ? "रोकें" : "Pause") : paused ? (isHi ? "जारी" : "Resume") : (isHi ? "सुनें" : "Narrate");
+      const isUiHi = prefs.uiLanguage === "hi";
+      const isNarrHi = prefs.narrationLanguage === "hi";
+      if (lbl) lbl.textContent = playing ? (isUiHi ? "रोकें" : "Pause") : paused ? (isUiHi ? "जारी" : "Resume") : (isUiHi ? "सुनें" : "Narrate");
       if (use) use.setAttribute("href", playing ? "#i-pause" : "#i-play");
-      if ($("narrationStatus")) $("narrationStatus").textContent = st.message || (playing ? (isHi ? "बोल रहा है…" : "Narrating…") : (isHi ? "ऑडियो गाइड तैयार" : "Audio guide ready"));
+      if ($("narrationStatus")) $("narrationStatus").textContent = st.message || (playing ? (isNarrHi ? "बोल रहा है…" : "Narrating…") : (isUiHi ? "ऑडियो गाइड तैयार" : "Audio guide ready"));
       updateNarrationPreview((playing || paused) && st.currentSentence
-        ? ((isHi ? "वाक्य " : "Sentence ") + (st.sentenceIndex + 1) + "/" + st.totalSentences + ": " + st.currentSentence)
+        ? ((isNarrHi ? "वाक्य " : "Sentence ") + (st.sentenceIndex + 1) + "/" + st.totalSentences + ": " + st.currentSentence)
         : "");
     },
     onCaption(cap) {
@@ -1600,7 +1628,7 @@
 
   function speakText(text) {
     if (!narration) return;
-    narration.setLanguage(prefs.language);
+    narration.setLanguage(prefs.narrationLanguage);
     narration.setSpeed(prefs.voiceRate);
     narration.setVolume(prefs.muted ? 0 : prefs.voiceVolume);
     if (prefs.voiceName) narration.setVoice(prefs.voiceName);
@@ -1611,30 +1639,45 @@
     if (narration) narration.stop();
   }
 
-  function setAppLanguage(nextLang) {
+  function setUiLanguage(nextLang) {
     const lang = nextLang === "hi" ? "hi" : "en";
-    if (prefs.language === lang) return;
-    stopVoice();
-    prefs.language = lang;
+    if (prefs.uiLanguage === lang) return;
+    prefs.uiLanguage = lang;
     savePrefs();
-    populateVoiceSelect();
     if (currentView === "home") renderHome();
     if (currentView === "hub") renderHub();
     if (currentView === "library") renderLibrary();
     if (currentView === "detail") renderDetail();
     if (currentView === "lab") {
       if (runtime && typeof runtime.setLanguage === "function") runtime.setLanguage(lang);
-      renderLesson({ preserveTimeline: true });
+      renderLesson({ preserveTimeline: true, preserveNarration: true });
       renderStructures();
       renderBloodRoute();
       updateTelemetryTiles();
     }
-    showToast(lang === "hi" ? "हिन्दी भाषा व वर्णन सक्रिय" : "English language & narration active");
+    showToast(lang === "hi" ? "इंटरफ़ेस भाषा: हिन्दी (वर्णन अपरिवर्तित)" : "Interface language: English (narration unchanged)");
+    feedback("select", "select");
+  }
+
+  function setNarrationLanguage(nextLang) {
+    const lang = nextLang === "hi" ? "hi" : "en";
+    if (prefs.narrationLanguage === lang) return;
+    stopVoice();
+    prefs.narrationLanguage = lang;
+    savePrefs();
+    populateVoiceSelect();
+    if (runtime && typeof runtime.setNarrationLanguage === "function") runtime.setNarrationLanguage(lang);
+    if (currentView === "lab" && narration) {
+      const stages = getStagesFor(activeExpId);
+      const cur = stages[getStageIndex(activeExpId)];
+      if (cur) narration.load(narrationLoc(cur, "voice"), 0);
+    }
+    showToast(lang === "hi" ? "वर्णन भाषा: हिन्दी (इंटरफ़ेस अपरिवर्तित)" : "Narration language: English (UI unchanged)");
     feedback("select", "select");
   }
 
   window.onSpeechStart = () => {
-    if ($("narrationStatus")) $("narrationStatus").textContent = prefs.language === "hi" ? "आवाज़ सक्रिय" : "Native voice speaking";
+    if ($("narrationStatus")) $("narrationStatus").textContent = prefs.narrationLanguage === "hi" ? "आवाज़ सक्रिय" : "Native voice speaking";
   };
   window.onSpeechError = (msg) => {
     if ($("narrationStatus")) $("narrationStatus").textContent = msg || "Caption sync mode active";
@@ -1653,7 +1696,7 @@
     if (!sel || !narration) return;
     const voices = narration.getAvailableVoices();
     const cur = prefs.voiceName || "";
-    sel.innerHTML = '<option value="">System default (' + (prefs.language === "hi" ? "हिन्दी" : "English") + ")</option>";
+    sel.innerHTML = '<option value="">System default (' + (prefs.narrationLanguage === "hi" ? "हिन्दी" : "English") + ")</option>";
     voices.forEach((v) => {
       const opt = document.createElement("option");
       opt.value = v.name;
@@ -1683,16 +1726,18 @@
   function syncSettingsUI() {
     const syncSeg = (sel, activeVal) => {
       document.querySelectorAll(sel).forEach((b) => {
-        const on = b.dataset.val === activeVal;
+        const on = b.dataset.val === String(activeVal);
         b.classList.toggle("active", on);
         b.setAttribute("aria-pressed", String(on));
       });
     };
     syncSeg("#setThemeCtrl button", prefs.theme);
-    syncSeg("#setLangCtrl button", prefs.language || "en");
+    syncSeg("#setLangCtrl button", prefs.uiLanguage || "en");
+    syncSeg("#setNarrLangCtrl button", prefs.narrationLanguage || "en");
     syncSeg("#setScaleCtrl button", prefs.textScale);
     syncSeg("#setBackdropCtrl button", prefs.labBackdrop);
     syncSeg("#setVrCapCtrl button", prefs.vrCaptionSize);
+    syncSeg("#setVrCountdownCtrl button", prefs.vrCountdownSec || 6);
     syncSeg("#setQualityCtrl button", resolveQualityTier());
 
     $("swContrast").setAttribute("aria-checked", String(prefs.highContrast));
@@ -1735,10 +1780,15 @@
       : "Synced caption fallback active";
     const vibTxt = deviceState.hasVibrator ? (deviceState.systemHaptics ? "Haptics supported" : "Disabled in Android settings") : "No vibrator reported";
     $("aboutCapabilities").textContent = sensorTxt + " · " + ttsTxt + " · " + vibTxt + (deviceState.sdkInt ? " · API " + deviceState.sdkInt : "");
+    if ($("uiLangNote")) {
+      $("uiLangNote").textContent = prefs.uiLanguage === "hi"
+        ? "हिन्दी इंटरफ़ेस, बटन व पाठ (वर्णन भाषा अलग)"
+        : "Buttons, navigation, labels & on-screen lesson text";
+    }
     if ($("langDeviceNote")) {
-      $("langDeviceNote").textContent = prefs.language === "hi"
-        ? (hiAvail ? "हिन्दी आवाज़ व देवनागरी पाठ सक्रिय" : "हिन्दी पाठ व सिंक्ड कैप्शन सक्रिय (TTS उपलब्ध न होने पर कैप्शन)")
-        : "English speech, captions, and guided lessons";
+      $("langDeviceNote").textContent = prefs.narrationLanguage === "hi"
+        ? (hiAvail ? "हिन्दी आवाज़ व सिंक्ड कैप्शन सक्रिय (UI से स्वतंत्र)" : "हिन्दी कैप्शन फ़ॉलबैक सक्रिय (TTS उपलब्ध न होने पर)")
+        : "English speech & synced captions (independent of UI)";
     }
     $("hapticDeviceNote").textContent = !deviceState.systemHaptics ? "Turned off in Android system settings" : deviceState.hasVibrator ? "Tactile confirmation on key actions" : "Not supported on this device/browser";
     $("motionDeviceNote").textContent = deviceState.reducedMotion ? "OS reduced-motion preference active" : "Simplifies transitions across the app";
@@ -1748,22 +1798,33 @@
       $("qualityDeviceNote").textContent = "Active preset: " + resolved + (deviceState.lowRamDevice ? " (low-RAM device detected)" : "");
     }
     if ($("narrationMeta")) {
-      const langTag = prefs.language === "hi" ? "हिन्दी" : "EN";
-      $("narrationMeta").textContent = langTag + " · " + (deviceState.ttsReady ? "TTS " : "Captions ") + prefs.voiceRate.toFixed(2) + "×";
+      const uiTag = prefs.uiLanguage === "hi" ? "UI:हिं" : "UI:EN";
+      const narrTag = prefs.narrationLanguage === "hi" ? "Voice:हिन्दी" : "Voice:EN";
+      $("narrationMeta").textContent = narrTag + " · " + uiTag + " · " + (deviceState.ttsReady ? "TTS " : "Captions ") + prefs.voiceRate.toFixed(2) + "×";
     }
   }
 
   bindSegMini("setThemeCtrl", () => prefs.theme, (v) => { prefs.theme = v; showToast(v === "light" ? "Atlas Light theme" : "Obsidian Dark theme"); });
+  bindSegMini("setVrCountdownCtrl", () => prefs.vrCountdownSec, (v) => {
+    prefs.vrCountdownSec = Math.max(5, Math.min(10, Number(v) || 6));
+    if (vrFlow) vrFlow.setCountdownSec(prefs.vrCountdownSec);
+    showToast("VR countdown: " + prefs.vrCountdownSec + "s");
+  });
   if ($("setLangCtrl")) {
     $("setLangCtrl").querySelectorAll("button").forEach((b) => {
-      b.addEventListener("click", () => setAppLanguage(b.dataset.val));
+      b.addEventListener("click", () => setUiLanguage(b.dataset.val));
+    });
+  }
+  if ($("setNarrLangCtrl")) {
+    $("setNarrLangCtrl").querySelectorAll("button").forEach((b) => {
+      b.addEventListener("click", () => setNarrationLanguage(b.dataset.val));
     });
   }
   if ($("quickLangBtn")) {
-    $("quickLangBtn").addEventListener("click", () => setAppLanguage(prefs.language === "hi" ? "en" : "hi"));
+    $("quickLangBtn").addEventListener("click", () => setUiLanguage(prefs.uiLanguage === "hi" ? "en" : "hi"));
   }
   document.querySelectorAll("#labLangCtrl button").forEach((b) => {
-    b.addEventListener("click", () => setAppLanguage(b.dataset.lang));
+    b.addEventListener("click", () => setNarrationLanguage(b.dataset.lang));
   });
   document.querySelectorAll("#labVoiceSpeedCtrl button").forEach((b) => {
     b.addEventListener("click", () => {
@@ -1871,7 +1932,7 @@
     else sound.play("lessonDone");
   });
   $("testVoiceBtn").addEventListener("click", () => {
-    speakText(prefs.language === "hi"
+    speakText(prefs.narrationLanguage === "hi"
       ? "वेक्सेडस में आपका स्वागत है। यह आवाज़ आपकी चुनी हुई गति से चल रही है।"
       : "Welcome to Vexedus. Narration is tuned to your preferred speed.");
   });
@@ -1959,7 +2020,7 @@
     const banner = $("labInspectBanner");
     if (!banner || !hit || !hit.meta) return;
     $("inspectTitle").textContent = loc(hit.meta, "title") || hit.entityId;
-    $("inspectSummary").textContent = loc(hit.meta, "summary") || (prefs.language === "hi" ? "चयनित 3D घटक।" : "Selected interactive 3D component.");
+    $("inspectSummary").textContent = loc(hit.meta, "summary") || (prefs.uiLanguage === "hi" ? "चयनित 3D घटक।" : "Selected interactive 3D component.");
     banner.dataset.entityId = hit.entityId;
     isolatedEntityId = null;
     if ($("inspectIsolateBtn")) $("inspectIsolateBtn").textContent = "Isolate";
@@ -2039,7 +2100,7 @@
     const isHeart = activeExpId === "heart";
     const isBh = activeExpId === "blackhole";
     const isHyd = activeExpId === "hydaspes";
-    const isHi = prefs.language === "hi";
+    const isHi = prefs.uiLanguage === "hi";
     const ctx = runtime ? runtime.getActiveContext() : null;
 
     toggle("cutawayBtn", runtime ? runtime.isCutaway() : false);
@@ -2149,7 +2210,7 @@
   function renderLesson(opts) {
     const stages = getStagesFor(activeExpId);
     if (!stages.length) return;
-    const isHi = prefs.language === "hi";
+    const isHi = prefs.uiLanguage === "hi";
     const stageIdx = getStageIndex(activeExpId);
     const l = stages[stageIdx];
     const seen = getSeenSet(activeExpId);
@@ -2195,7 +2256,9 @@
     }
     renderLegend();
 
-    if (narration) narration.load(loc(l, "voice"), 0);
+    if (narration && !(opts && opts.preserveNarration)) {
+      narration.load(narrationLoc(l, "voice"), 0);
+    }
 
     if (runtime && runtime.getActiveExperience() && runtime.getActiveExperience().id === activeExpId) {
       if (!(opts && opts.preserveTimeline)) {
@@ -2213,7 +2276,7 @@
   function renderStructures() {
     const box = $("structureTabs");
     const def = activeExpDef();
-    const isHi = prefs.language === "hi";
+    const isHi = prefs.uiLanguage === "hi";
     const list = (def && Array.isArray(def.structures)) ? def.structures : [];
     box.innerHTML = "";
     if (!list.length) return;
@@ -2283,7 +2346,7 @@
   function renderBloodRoute() {
     const list = $("bloodRouteList");
     const def = activeExpDef();
-    const isHi = prefs.language === "hi";
+    const isHi = prefs.uiLanguage === "hi";
     const isHeartRoute = activeExpId === "heart" && def && Array.isArray(def.bloodRoute);
     if ($("labRouteTabBtn")) $("labRouteTabBtn").textContent = isHeartRoute ? (isHi ? "रक्त प्रवाह" : "Blood Route") : (isHi ? "निर्देशित पथ" : "Guided Path");
     if ($("routeTabHint")) {
@@ -2380,7 +2443,7 @@
       return;
     }
     box.classList.remove("hide");
-    const isHi = prefs.language === "hi";
+    const isHi = prefs.uiLanguage === "hi";
     const t = Math.max(0, Math.min(1, Number(progress || 0)));
     const pct = Math.round(t * 100);
 
@@ -2427,7 +2490,7 @@
     const trialBox = $("expTrialBox");
     const disc = $("expDisclosure");
     if (!sim || !controlsBox) return;
-    const isHi = prefs.language === "hi";
+    const isHi = prefs.uiLanguage === "hi";
 
     if ($("expSimEyebrow")) $("expSimEyebrow").textContent = activeExpMeta().subject.toUpperCase() + (isHi ? " · वर्चुअल लैब" : " · VIRTUAL LAB");
     if ($("expSimTitle")) $("expSimTitle").textContent = loc(sim, "title") || (isHi ? "सिमुलेशन चर" : "Simulation Variables");
@@ -2626,7 +2689,7 @@
       feedback("toggleOn", "tap");
     } else if (curStage) {
       feedback("tap", "tap");
-      speakText(loc(curStage, "voice"));
+      speakText(narrationLoc(curStage, "voice"));
     }
   });
   if ($("prevSentBtn")) $("prevSentBtn").addEventListener("click", () => { if (narration) narration.prevSentence(); feedback("tap", "tap"); });
@@ -2662,7 +2725,7 @@
     $("labReplayTimelineBtn").addEventListener("click", () => {
       if (runtime) runtime.timeline.replayStage();
       const curStage = getStagesFor(activeExpId)[getStageIndex(activeExpId)];
-      if (curStage) speakText(loc(curStage, "voice"));
+      if (curStage) speakText(narrationLoc(curStage, "voice"));
       feedback("confirm", "tap");
     });
   }
@@ -2756,7 +2819,7 @@
       if (frames && frames.length) {
         runtime.startTour(frames);
         syncToolButtons();
-        showToast(prefs.language === "hi" ? "सिनेमैटिक टूर शुरू (ड्रैग करने पर रुकेगा)" : "Cinematic tour started (drag view to take over)");
+        showToast(prefs.uiLanguage === "hi" ? "सिनेमैटिक टूर शुरू (ड्रैग करने पर रुकेगा)" : "Cinematic tour started (drag view to take over)");
         feedback("toggleOn", "confirm");
       }
     });
@@ -2768,7 +2831,7 @@
       runtime.setFreeFly(next);
       syncToolButtons();
       if (next) {
-        showToast(prefs.language === "hi" ? "फ़्री-फ़्लाई सक्रिय: ड्रैग व WASD/ज़ूम से उड़ें" : "Free-Fly ON: drag look + scroll or WASD to move");
+        showToast(prefs.uiLanguage === "hi" ? "फ़्री-फ़्लाई सक्रिय: ड्रैग व WASD/ज़ूम से उड़ें" : "Free-Fly ON: drag look + scroll or WASD to move");
       }
       feedback(next ? "toggleOn" : "toggleOff", "toggle");
     });
@@ -2779,7 +2842,7 @@
       const spd = TIMELINE_SPEEDS[timelineSpeedIdx];
       if (runtime) runtime.timeline.setSpeed(spd);
       syncToolButtons();
-      showToast((prefs.language === "hi" ? "गति: " : "Playback speed: ") + spd.toFixed(1) + "×");
+      showToast((prefs.uiLanguage === "hi" ? "गति: " : "Playback speed: ") + spd.toFixed(1) + "×");
       feedback("select", "tap");
     });
   }
@@ -2802,7 +2865,7 @@
     }
     syncToolButtons();
     feedback("confirm", "tap");
-    showToast(prefs.language === "hi" ? "दृश्य मूल स्थिति पर रीसेट" : "View reset to stage framing");
+    showToast(prefs.uiLanguage === "hi" ? "दृश्य मूल स्थिति पर रीसेट" : "View reset to stage framing");
   });
 
   /* ---------------------- Universal Lab Scene Setup ---------------------- */
@@ -2812,7 +2875,8 @@
     const def = activeExpDef();
     if (!def) return Promise.resolve(null);
 
-    if (typeof runtime.setLanguage === "function") runtime.setLanguage(prefs.language || "en");
+    if (typeof runtime.setLanguage === "function") runtime.setLanguage(prefs.uiLanguage || "en");
+    if (typeof runtime.setNarrationLanguage === "function") runtime.setNarrationLanguage(prefs.narrationLanguage || "en");
     sound.setMuted(!!prefs.muted);
 
     if (active && active.id === activeExpId && !forceRemount) {
@@ -2854,7 +2918,7 @@
       if (playBtn) {
         const canCine = typeof runtime.hasCinematic === "function" && runtime.hasCinematic();
         playBtn.classList.toggle("hide", !canCine);
-        if ($("playCinemaText")) $("playCinemaText").textContent = prefs.language === "hi" ? "पाठ चलाएँ" : "Play Lesson";
+        if ($("playCinemaText")) $("playCinemaText").textContent = prefs.uiLanguage === "hi" ? "पाठ चलाएँ" : "Play Lesson";
       }
       if ($("cinemaDoneCard")) $("cinemaDoneCard").classList.add("hide");
       if ($("cinemaHud")) $("cinemaHud").classList.add("hide");
@@ -2882,12 +2946,12 @@
     const playBtn = $("playCinemaBtn");
     const viewer = $("viewer");
     const pauseTxt = $("cinemaPauseText");
-    const isHi = prefs.language === "hi";
+    const isHi = prefs.uiLanguage === "hi";
     if (!snap) return;
 
     const active = snap.state === "PLAYING" || snap.state === "TRANSITIONING" || snap.state === "PAUSED";
     if (viewer) viewer.classList.toggle("cinema-active", active);
-    if (hud) hud.classList.toggle("hide", !active);
+    if (hud) hud.classList.toggle("hide", !active || vrMode);
     if (playBtn && runtime && typeof runtime.hasCinematic === "function") {
       playBtn.classList.toggle("hide", active || !runtime.hasCinematic());
     }
@@ -2895,15 +2959,19 @@
       pauseTxt.textContent = snap.state === "PAUSED" ? (isHi ? "जारी" : "Resume") : (isHi ? "रोकें" : "Pause");
     }
     if (active && doneCard) doneCard.classList.add("hide");
-    if (snap.state === "STOPPED") {
+    if (snap.state === "STOPPED" && !vrMode) {
       setOrientationPref("unspecified");
+    }
+    if ($("vrPhase") && vrMode && vrAutonomousActive) {
+      $("vrPhase").textContent = snap.state === "PAUSED" ? "PAUSED" : snap.state === "COMPLETED" ? "DONE" : "PLAYING";
     }
     syncToolButtons();
   }
 
   function handleCinematicCueUI(cue, idx, total) {
-    const isHi = prefs.language === "hi";
+    const isHi = prefs.uiLanguage === "hi";
     if ($("cinemaCueBadge")) $("cinemaCueBadge").textContent = (idx + 1) + " / " + total;
+    if ($("vrPhase") && vrMode && vrAutonomousActive) $("vrPhase").textContent = (idx + 1) + " / " + total;
     if (cue && typeof cue.stageIndex === "number") {
       const stages = getStagesFor(activeExpId);
       const st = stages[cue.stageIndex];
@@ -2926,7 +2994,7 @@
   }
 
   function handleCinematicCompleteUI(snap) {
-    const isHi = prefs.language === "hi";
+    const isHi = prefs.uiLanguage === "hi";
     const card = $("cinemaDoneCard");
     if ($("cinemaProgressFill")) $("cinemaProgressFill").style.width = "100%";
     if ($("cinemaDoneEyebrow")) $("cinemaDoneEyebrow").textContent = isHi ? "पाठ पूर्ण" : "LESSON COMPLETE";
@@ -2936,8 +3004,8 @@
         ? `अवधि ${Math.round(snap.elapsedSec || 0)} से. · अब स्वतंत्र रूप से देखें, दोहराएँ या परीक्षा दें।`
         : `Completed in ${Math.round(snap.elapsedSec || 0)}s · Explore freely, replay, or test mastery.`;
     }
-    if (card) card.classList.remove("hide");
-    setOrientationPref("unspecified");
+    if (card && !vrMode) card.classList.remove("hide");
+    if (!vrMode) setOrientationPref("unspecified");
     feedback("lessonDone", "complete");
     const eng = activeNs(activeExpId);
     if (eng) {
@@ -2970,11 +3038,12 @@
     if (labStudyOnly) setLabMode("3d", true);
     sound.unlock();
     if (narration) {
-      narration.setLanguage(prefs.language);
+      narration.setLanguage(prefs.narrationLanguage);
       narration.setSpeed(prefs.voiceRate);
       narration.setVolume(prefs.muted ? 0 : prefs.voiceVolume);
       if (prefs.voiceName) narration.setVoice(prefs.voiceName);
     }
+    if (typeof runtime.setNarrationLanguage === "function") runtime.setNarrationLanguage(prefs.narrationLanguage);
     if (vrMode) setOrientationPref("landscape");
     const res = runtime.startCinematic();
     if (!res || !res.ok) {
@@ -3017,12 +3086,88 @@
     });
   }
 
-  /* ---------------------- Stereoscopic VR Mode ---------------------- */
-  function setVr(on) {
+  /* ---------------------- Autonomous VR Preparation & Stereo Mode (Milestone B) ---------------------- */
+  function renderVrPrepOverlay(snap) {
+    const ov = $("vrPrepOverlay");
+    if (!ov) return;
+    const show = snap.state === "PREPARING" || snap.state === "COUNTDOWN";
+    ov.classList.toggle("hide", !show);
+    if (!show) return;
+    const isHi = prefs.uiLanguage === "hi";
+    const meta = activeExpMeta();
+    if ($("vrPrepEyebrow")) {
+      $("vrPrepEyebrow").textContent = snap.autonomous
+        ? (isHi ? "स्वचालित VR तैयारी" : "AUTONOMOUS VR")
+        : (isHi ? "VR निरीक्षण तैयारी" : "MANUAL VR");
+    }
+    if ($("vrPrepCount")) $("vrPrepCount").textContent = String(snap.remainingSec || snap.totalSec);
+    if ($("vrPrepTitle")) $("vrPrepTitle").textContent = isHi ? "फ़ोन को हेडसेट में रखें" : "Place phone in headset";
+    if ($("vrPrepSub")) {
+      $("vrPrepSub").textContent = snap.autonomous
+        ? (isHi
+          ? `${loc(meta, "title")} · उलटी गिनती के बाद स्वचालित पाठ शुरू होगा।`
+          : `${loc(meta, "title")} · Autonomous playback begins when countdown ends.`)
+        : (isHi
+          ? `${loc(meta, "title")} · इस मॉड्यूल में मैनुअल VR निरीक्षण उपलब्ध है।`
+          : `${loc(meta, "title")} · Manual VR inspection (no cinematic sequence yet).`);
+    }
+    if ($("vrPrepStartNowBtn")) $("vrPrepStartNowBtn").textContent = isHi ? "अभी शुरू करें" : "Start Now";
+    if ($("vrPrepCancelBtn")) $("vrPrepCancelBtn").textContent = isHi ? "रद्द करें" : "Cancel";
+    if ($("vrPrepFill")) $("vrPrepFill").style.width = Math.round((snap.progress || 0) * 100) + "%";
+  }
+
+  vrFlow = window.VexedusVrFlow ? window.VexedusVrFlow.createController({
+    countdownSec: prefs.vrCountdownSec || 6,
+    onState(snap) {
+      renderVrPrepOverlay(snap);
+    },
+    onTick(snap) {
+      renderVrPrepOverlay(snap);
+    },
+    onReadyToEnter(snap) {
+      renderVrPrepOverlay(snap);
+      setVr(true, { autonomous: snap.autonomous });
+    },
+    onCancel() {
+      renderVrPrepOverlay({ state: "IDLE" });
+      setOrientationPref("unspecified");
+    },
+    onExit() {
+      renderVrPrepOverlay({ state: "IDLE" });
+    }
+  }) : null;
+
+  function requestEnterVr() {
+    if (labStudyOnly) setLabMode("3d", true);
+    sound.unlock();
+    return setupLab().then(() => {
+      const canAuto = !!(runtime && typeof runtime.hasCinematic === "function" && runtime.hasCinematic());
+      if (!vrFlow) {
+        setVr(true, { autonomous: canAuto });
+        return;
+      }
+      setOrientationPref("landscape");
+      vrFlow.begin(activeExpId, {
+        autonomous: canAuto,
+        countdownSec: prefs.vrCountdownSec || 6,
+        startCountdownImmediately: true
+      });
+      feedback("open", "select");
+    }).catch(() => {
+      if (vrFlow) vrFlow.cancel("load-failed");
+      setOrientationPref("unspecified");
+    });
+  }
+
+  function setVr(on, opts) {
+    const enterOpts = opts || {};
     vrMode = !!on;
+    vrAutonomousActive = vrMode && !!enterOpts.autonomous;
     document.body.classList.toggle("vr-active", vrMode);
     $("viewer").classList.toggle("vr", vrMode);
-    $("vrHud").classList.toggle("active", vrMode);
+    const hud = $("vrHud");
+    hud.classList.toggle("active", vrMode);
+    hud.classList.toggle("vr-autonomous", vrAutonomousActive);
     const b = bridge();
     if (b && typeof b.setVrImmersive === "function") b.setVrImmersive(vrMode);
 
@@ -3035,8 +3180,8 @@
 
     if (vrMode) {
       if (labStudyOnly) setLabMode("3d", true);
+      if ($("cinemaHud")) $("cinemaHud").classList.add("hide");
       setOrientationPref("landscape");
-      setupLab();
       if (runtime) runtime.setAutoRotate(false);
       if (b && typeof b.startHeadTracking === "function") b.startHeadTracking();
       if (eng) {
@@ -3044,20 +3189,30 @@
           conceptId: primaryConceptForLesson(idx, activeExpId) || defaultConceptForExp(activeExpId),
           activityId: activeExpId + "-vr-" + idx,
           type: "vr.session-entered",
-          context: { mode: "vr" }
+          context: { mode: "vr", autonomous: vrAutonomousActive }
         });
       }
-      if (cur && !(runtime && runtime.getCinematicState && runtime.getCinematicState().state === "PLAYING")) {
+      if (vrAutonomousActive) {
+        if ($("vrPhase")) $("vrPhase").textContent = "STARTING";
+        startAutonomousLesson();
+      } else if (cur && !(runtime && runtime.getCinematicState && runtime.getCinematicState().state === "PLAYING")) {
+        if ($("vrPhase")) $("vrPhase").textContent = "MANUAL VR";
         $("vrCaption").textContent = loc(cur, "title");
         $("vrCaption").classList.add("show");
         if (prefs.vrAutoNarrate) {
-          speakText((prefs.language === "hi" ? "" : "Welcome to " + activeExpMeta().title + ". Look around naturally. ") + loc(cur, "voice"));
+          speakText((prefs.narrationLanguage === "hi" ? "" : "Welcome to " + activeExpMeta().title + ". Look around naturally. ") + narrationLoc(cur, "voice"));
         }
       }
       feedback("open", "confirm");
     } else {
+      if (vrFlow && vrFlow.isActive()) vrFlow.exit("manual-exit");
+      vrAutonomousActive = false;
+      hud.classList.remove("vr-autonomous");
       setOrientationPref("unspecified");
       if (b && typeof b.stopHeadTracking === "function") b.stopHeadTracking();
+      if (runtime && runtime.cinematic && runtime.cinematic.isActive()) {
+        runtime.stopCinematic("vr-exit");
+      }
       if (eng) {
         eng.observe({
           conceptId: primaryConceptForLesson(idx, activeExpId) || defaultConceptForExp(activeExpId),
@@ -3081,11 +3236,13 @@
     renderLesson();
     feedback("nav", "select");
     if (vrMode && prefs.vrAutoNarrate && stages[nextIdx]) {
-      speakText(loc(stages[nextIdx], "voice"));
+      speakText(narrationLoc(stages[nextIdx], "voice"));
     }
   }
 
-  $("enterVr").addEventListener("click", () => setupLab().then(() => setVr(true)));
+  $("enterVr").addEventListener("click", () => requestEnterVr());
+  if ($("vrPrepStartNowBtn")) $("vrPrepStartNowBtn").addEventListener("click", () => { if (vrFlow) vrFlow.startNow(); });
+  if ($("vrPrepCancelBtn")) $("vrPrepCancelBtn").addEventListener("click", () => { if (vrFlow) vrFlow.cancel("user-cancel"); feedback("toggleOff", "tap"); });
   $("exitVr").addEventListener("click", () => { setVr(false); feedback("toggleOff", "tap"); });
   $("vrPrevious").addEventListener("click", () => changeVrLesson(-1));
   $("vrNext").addEventListener("click", () => changeVrLesson(1));
@@ -3100,6 +3257,7 @@
   };
 
   window.onAndroidPause = () => {
+    if (vrFlow && vrFlow.isPending()) vrFlow.cancel("android-pause");
     if (runtime && runtime.cinematic && runtime.cinematic.isPlaying()) {
       runtime.pauseCinematic("android-pause");
     } else if (!(runtime && runtime.cinematic && runtime.cinematic.isPaused())) {
@@ -3128,6 +3286,7 @@
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
+      if (vrFlow && vrFlow.isPending()) vrFlow.cancel("hidden");
       if (runtime && runtime.cinematic && runtime.cinematic.isPlaying()) {
         runtime.pauseCinematic("hidden");
       } else if (!(runtime && runtime.cinematic && runtime.cinematic.isPaused())) {
@@ -3153,7 +3312,21 @@
     getCameraState: () => {
       const c = runtime && typeof runtime.getCameraController === "function" ? runtime.getCameraController() : null;
       return c ? c.getState() : null;
-    }
+    },
+    getLanguages: () => ({
+      uiLanguage: prefs.uiLanguage,
+      narrationLanguage: prefs.narrationLanguage,
+      runtimeUi: runtime && runtime.getLanguage ? runtime.getLanguage() : null,
+      runtimeNarration: runtime && runtime.getNarrationLanguage ? runtime.getNarrationLanguage() : null,
+      narrationMgr: narration && narration.getLanguage ? narration.getLanguage() : null
+    }),
+    getVrFlowState: () => ({
+      vrMode,
+      vrAutonomousActive,
+      vrCountdownSec: prefs.vrCountdownSec,
+      flow: vrFlow ? vrFlow.getSnapshot() : null
+    }),
+    getAnimationControllerCount: () => (runtime && runtime.getAnimationControllerCount ? runtime.getAnimationControllerCount() : 0)
   };
 
   /* ---------------------- Boot ---------------------- */

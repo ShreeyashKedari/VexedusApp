@@ -36,10 +36,10 @@
   "use strict";
 
   const QUALITY_PRESETS = {
-    low: { tier: "low", maxDpr: 1.0, shadows: false, shadowSize: 512, starCount: 380, segments: 48, particleScale: 0.45 },
-    medium: { tier: "medium", maxDpr: 1.5, shadows: true, shadowSize: 512, starCount: 950, segments: 96, particleScale: 1.0 },
-    high: { tier: "high", maxDpr: 2.0, shadows: true, shadowSize: 1024, starCount: 1650, segments: 144, particleScale: 1.45 },
-    ultra: { tier: "ultra", maxDpr: 2.5, shadows: true, shadowSize: 2048, starCount: 2500, segments: 192, particleScale: 2.0 }
+    low: { tier: "low", maxDpr: 1.0, shadows: false, shadowSize: 512, starCount: 380, segments: 48, particleScale: 0.45, animUpdateHz: 20 },
+    medium: { tier: "medium", maxDpr: 1.5, shadows: true, shadowSize: 512, starCount: 950, segments: 96, particleScale: 1.0, animUpdateHz: 30 },
+    high: { tier: "high", maxDpr: 2.0, shadows: true, shadowSize: 1024, starCount: 1650, segments: 144, particleScale: 1.45, animUpdateHz: 60 },
+    ultra: { tier: "ultra", maxDpr: 2.5, shadows: true, shadowSize: 2048, starCount: 2500, segments: 192, particleScale: 2.0, animUpdateHz: 60 }
   };
 
   function normalizeQualityTier(tier) {
@@ -80,6 +80,8 @@
     let selectedEntities = [];
     let cutawayActive = false;
     let currentLang = "en";
+    let narrationLang = "en";
+    const animControllers = [];
     const pressedKeys = new Set();
     let narrationAdapter = opts.narration || null;
     let audioAdapter = opts.audio || null;
@@ -132,7 +134,7 @@
         if (!activeExperience || !Array.isArray(activeExperience.stages)) return "";
         const st = activeExperience.stages[typeof cue.stageIndex === "number" ? cue.stageIndex : timeline.getStageIndex()];
         if (!st) return "";
-        return currentLang === "hi" && st.voiceHi ? st.voiceHi : (st.voice || "");
+        return narrationLang === "hi" && st.voiceHi ? st.voiceHi : (st.voice || "");
       },
       onStateChange(snap, prev, meta) {
         if (snap.state === "PAUSED") {
@@ -250,6 +252,11 @@
             }
           }
         });
+      }
+      for (let i = 0; i < animControllers.length; i++) {
+        if (animControllers[i] && typeof animControllers[i].setUpdateRateHz === "function") {
+          animControllers[i].setUpdateRateHz(preset.animUpdateHz || 30);
+        }
       }
       if (activeCtx && typeof activeCtx.onQualityChange === "function") {
         activeCtx.onQualityChange(preset);
@@ -429,6 +436,22 @@
       }
     }
 
+    function setNarrationLanguage(lang) {
+      narrationLang = lang === "hi" ? "hi" : "en";
+      if (activeCtx && typeof activeCtx.onNarrationLanguageChange === "function") {
+        activeCtx.onNarrationLanguageChange(narrationLang);
+      }
+    }
+
+    function disposeAnimationControllers() {
+      while (animControllers.length > 0) {
+        const ctrl = animControllers.pop();
+        if (ctrl && typeof ctrl.dispose === "function") {
+          try { ctrl.dispose(); } catch (_e) {}
+        }
+      }
+    }
+
     function applyCurrentHighlights() {
       if (!interactMgr || !activeExperience) return;
       interactMgr.applyVisualState(selectedEntities, {
@@ -447,6 +470,7 @@
         camCtrl.cancelAction("unmount");
         camCtrl.setFreeFly(false);
       }
+      disposeAnimationControllers();
       if (activeCtx && typeof activeCtx.dispose === "function") {
         try { activeCtx.dispose(); } catch (_e) {}
       }
@@ -510,6 +534,25 @@
         timeline,
         getQualityConfig,
         getLanguage() { return currentLang; },
+        getNarrationLanguage() { return narrationLang; },
+        createAnimationController(targetRoot, clips, ctrlOpts) {
+          const preset = getQualityConfig();
+          const ctrl = assetMgr.createAnimationController(
+            targetRoot,
+            clips,
+            Object.assign({ updateRateHz: preset.animUpdateHz || 30 }, ctrlOpts)
+          );
+          animControllers.push(ctrl);
+          return ctrl;
+        },
+        registerAnimationController(ctrl) {
+          if (ctrl && typeof ctrl.update === "function") {
+            const preset = getQualityConfig();
+            if (typeof ctrl.setUpdateRateHz === "function") ctrl.setUpdateRateHz(preset.animUpdateHz || 30);
+            animControllers.push(ctrl);
+          }
+          return ctrl;
+        },
         setLabels,
         updateVisibleLabels,
         setSceneBackground(hex, fogNear, fogFar) {
@@ -612,6 +655,10 @@
         }
 
         if (interactMgr) interactMgr.updateExplode(rawDt);
+        for (let i = 0; i < animControllers.length; i++) {
+          const ctrl = animControllers[i];
+          if (ctrl && typeof ctrl.update === "function") ctrl.update(dt);
+        }
         if (activeCtx && typeof activeCtx.update === "function") {
           activeCtx.update(dt, timeline.getSimTime(), rawDt);
         }
@@ -765,6 +812,10 @@
       getQualityConfig,
       setLanguage,
       getLanguage() { return currentLang; },
+      setNarrationLanguage,
+      getNarrationLanguage() { return narrationLang; },
+      getAssetManager() { return assetMgr; },
+      getAnimationControllerCount() { return animControllers.length; },
       setPausedWhenHidden(flag) { pausedWhenHidden = !!flag; },
       setNarrationAdapter(n) { narrationAdapter = n; },
       setAudioAdapter(a) { audioAdapter = a; },
