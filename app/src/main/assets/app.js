@@ -153,7 +153,7 @@
     if (qLang) {
       qLang.dataset.lang = uiLang;
       qLang.textContent = uiLang === "hi" ? "हिं" : "EN";
-      qLang.title = "UI Language: " + (uiLang === "hi" ? "हिन्दी" : "English") + " (Narration: " + (narrLang === "hi" ? "हिन्दी" : "English") + ")";
+      qLang.title = "UI Language: " + (uiLang === "hi" ? "हिन्दी" : "English");
     }
     document.querySelectorAll("#labLangCtrl button").forEach((b) => {
       b.classList.toggle("active", b.dataset.lang === narrLang);
