@@ -355,7 +355,7 @@
 
     function play(scriptText, playOpts) {
       if (typeof scriptText === "string" && scriptText.trim()) {
-        const stageClip = resolveStageClip ? resolveStageClip(scriptText) : null;
+        const stageClip = resolveStageClip ? resolveStageClip(scriptText, playOpts || null) : null;
         if (stageClip) {
           playClip(stageClip, scriptText, playOpts);
           return;
