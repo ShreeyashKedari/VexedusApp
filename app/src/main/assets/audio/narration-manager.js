@@ -86,7 +86,7 @@
     }
 
     function failClip(message, token) {
-      if (token !== activeToken) return;
+      if (token !== activeToken || status !== "playing") return;
       status = "idle";
       clearTimers();
       onCaptionCb({ text: "", active: false, language });
