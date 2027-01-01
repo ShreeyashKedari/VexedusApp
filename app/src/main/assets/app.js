@@ -1836,9 +1836,17 @@
     language: prefs.narrationLanguage,
     getBridge: bridge,
     getAudio: () => sound,
-    resolveStageClip: () => activeExpId === "hydaspes"
-      ? "audio/hydaspes/hyd-" + String(getStageIndex("hydaspes") + 1).padStart(2, "0") + ".mp3"
-      : null,
+    resolveStageClip: (scriptText, playOpts) => {
+      if (activeExpId !== "hydaspes") return null;
+      const stages = getStagesFor("hydaspes");
+      const requestedIndex = playOpts && Number.isInteger(playOpts.stageIndex) ? playOpts.stageIndex : -1;
+      const script = String(scriptText || "").trim();
+      const matchedIndex = requestedIndex >= 0 && requestedIndex < stages.length
+        ? requestedIndex
+        : stages.findIndex((stage) => String(stage.voice || "").trim() === script || String(stage.voiceHi || "").trim() === script);
+      if (matchedIndex < 0 || matchedIndex >= stages.length) return null;
+      return "audio/hydaspes/hyd-" + String(matchedIndex + 1).padStart(2, "0") + ".mp3";
+    },
     onState(st) {
       const playing = st.status === "playing";
       const paused = st.status === "paused";
@@ -1857,6 +1865,13 @@
     onCaption(cap) {
       const vrEl = $("vrCaption");
       const liveEl = $("labLiveCaption");
+      if (activeExpId === "hydaspes") {
+        if (vrEl) { vrEl.classList.remove("show"); vrEl.style.display = "none"; }
+        if (liveEl) { liveEl.classList.add("hide"); liveEl.style.display = "none"; }
+        return;
+      }
+      if (vrEl) vrEl.style.display = "";
+      if (liveEl) liveEl.style.display = "";
       if (vrMode && vrEl) {
         if (cap.active && cap.text) { vrEl.textContent = cap.text; vrEl.classList.add("show"); }
         else vrEl.classList.remove("show");
@@ -1876,9 +1891,10 @@
     narration.setSpeed(prefs.voiceRate);
     narration.setVolume(prefs.muted ? 0 : prefs.voiceVolume);
     if (activeExpId === "hydaspes") {
-      const stage = getStagesFor("hydaspes")[getStageIndex("hydaspes")];
+      const stageIndex = getStageIndex("hydaspes");
+      const stage = getStagesFor("hydaspes")[stageIndex];
       const caption = stage && stage.voice ? stage.voice : String(text || "");
-      const clip = "audio/hydaspes/hyd-" + String(getStageIndex("hydaspes") + 1).padStart(2, "0") + ".mp3";
+      const clip = "audio/hydaspes/hyd-" + String(stageIndex + 1).padStart(2, "0") + ".mp3";
       narration.playClip(clip, caption);
       return;
     }
@@ -2541,6 +2557,11 @@
     const isHi = prefs.uiLanguage === "hi";
     const stageIdx = getStageIndex(activeExpId);
     const l = stages[stageIdx];
+    const vrCaptionEl = $("vrCaption");
+    const liveCaptionEl = $("labLiveCaption");
+    const hideHydaspesCaptions = activeExpId === "hydaspes";
+    if (vrCaptionEl) { vrCaptionEl.classList.remove("show"); vrCaptionEl.style.display = hideHydaspesCaptions ? "none" : ""; }
+    if (liveCaptionEl) { liveCaptionEl.classList.add("hide"); liveCaptionEl.style.display = hideHydaspesCaptions ? "none" : ""; }
     const seen = getSeenSet(activeExpId);
     const prevCount = seen.size;
     seen.add(stageIdx);
