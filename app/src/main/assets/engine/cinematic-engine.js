@@ -512,6 +512,7 @@
           narrationStartedForCue = true;
           try {
             nar.play(text, {
+              stageIndex: typeof cue.stageIndex === "number" ? cue.stageIndex : null,
               onComplete: () => {
                 if (token !== activeController || cuePhase !== "running") return;
                 waitNarration = false;
