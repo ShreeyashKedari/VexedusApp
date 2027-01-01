@@ -131,6 +131,7 @@
 
   function applyPrefs() {
     const root = document.documentElement;
+    syncNarrationLanguageControls();
     const uiLang = prefs.uiLanguage === "hi" ? "hi" : "en";
     const narrLang = prefs.narrationLanguage === "hi" ? "hi" : "en";
     prefs.uiLanguage = uiLang;
@@ -152,7 +153,7 @@
     if (qLang) {
       qLang.dataset.lang = uiLang;
       qLang.textContent = uiLang === "hi" ? "हिं" : "EN";
-      qLang.title = "UI Language: " + (uiLang === "hi" ? "हिन्दी" : "English") + " (Narration: " + (narrLang === "hi" ? "हिन्दी" : "English") + ")";
+      qLang.title = "UI Language: " + (uiLang === "hi" ? "हिन्दी" : "English");
     }
     document.querySelectorAll("#labLangCtrl button").forEach((b) => {
       b.classList.toggle("active", b.dataset.lang === narrLang);
@@ -175,7 +176,7 @@
     }
 
     if (narration) {
-      if (narration.getLanguage && narration.getLanguage() !== narrLang) {
+      if (activeExpId !== "hydaspes" && narration.getLanguage && narration.getLanguage() !== narrLang) {
         narration.setLanguage(narrLang);
       }
       narration.setSpeed(prefs.voiceRate);
@@ -231,6 +232,7 @@
   };
   const narrationLoc = (obj, field) => {
     if (!obj) return "";
+    if (activeExpId === "hydaspes" && field === "voice") return obj.voice || "";
     if (prefs.narrationLanguage === "hi" && obj[field + "Hi"]) return obj[field + "Hi"];
     return obj[field] || "";
   };
@@ -380,6 +382,27 @@
 
   function activeExpMeta() { return experiences.find((e) => e.id === activeExpId) || experiences[0]; }
   function activeExpDef() { return experienceDefs[activeExpId] || experienceDefs.heart; }
+
+  function syncNarrationLanguageControls() {
+    const fixedHinglish = activeExpId === "hydaspes";
+    const detail = $("detailNarrLangCtrl");
+    if (detail) {
+      const section = detail.closest(".section");
+      if (section) section.style.display = fixedHinglish ? "none" : "";
+    }
+    const prep = $("prepNarrLangCtrl");
+    if (prep) {
+      const group = prep.closest(".prep-group");
+      if (group) group.style.display = fixedHinglish ? "none" : "";
+    }
+    const lab = $("labLangCtrl");
+    if (lab) lab.style.display = fixedHinglish ? "none" : "";
+    const settings = $("setNarrLangCtrl");
+    if (settings) {
+      const row = settings.closest(".setting-row");
+      if (row) row.style.display = fixedHinglish ? "none" : "";
+    }
+  }
   function getStagesFor(id) {
     const def = experienceDefs[id];
     return def && Array.isArray(def.stages) ? def.stages : [];
@@ -1065,6 +1088,7 @@
   });
 
   function renderDetail() {
+    syncNarrationLanguageControls();
     const meta = activeExpMeta();
     const def = activeExpDef();
     const stages = getStagesFor(activeExpId);
@@ -1125,6 +1149,7 @@
   }
 
   function renderPrep(opts) {
+    syncNarrationLanguageControls();
     if (opts && opts.viewMode) prepViewMode = opts.viewMode === "vr" ? "vr" : "phone";
     const meta = activeExpMeta();
     const expIdx = Math.max(0, experiences.findIndex((e) => e.id === activeExpId));
@@ -1811,6 +1836,9 @@
     language: prefs.narrationLanguage,
     getBridge: bridge,
     getAudio: () => sound,
+    resolveStageClip: () => activeExpId === "hydaspes"
+      ? "audio/hydaspes/hyd-" + String(getStageIndex("hydaspes") + 1).padStart(2, "0") + ".mp3"
+      : null,
     onState(st) {
       const playing = st.status === "playing";
       const paused = st.status === "paused";
@@ -1845,9 +1873,16 @@
 
   function speakText(text) {
     if (!narration) return;
-    narration.setLanguage(prefs.narrationLanguage);
     narration.setSpeed(prefs.voiceRate);
     narration.setVolume(prefs.muted ? 0 : prefs.voiceVolume);
+    if (activeExpId === "hydaspes") {
+      const stage = getStagesFor("hydaspes")[getStageIndex("hydaspes")];
+      const caption = stage && stage.voice ? stage.voice : String(text || "");
+      const clip = "audio/hydaspes/hyd-" + String(getStageIndex("hydaspes") + 1).padStart(2, "0") + ".mp3";
+      narration.playClip(clip, caption);
+      return;
+    }
+    narration.setLanguage(prefs.narrationLanguage);
     if (prefs.voiceName) narration.setVoice(prefs.voiceName);
     narration.play(text);
   }
@@ -1877,6 +1912,10 @@
   }
 
   function setNarrationLanguage(nextLang) {
+    if (activeExpId === "hydaspes") {
+      syncNarrationLanguageControls();
+      return;
+    }
     const lang = nextLang === "hi" ? "hi" : "en";
     if (prefs.narrationLanguage === lang) return;
     stopVoice();
@@ -1941,6 +1980,7 @@
   }
 
   function syncSettingsUI() {
+    syncNarrationLanguageControls();
     const syncSeg = (sel, activeVal) => {
       document.querySelectorAll(sel).forEach((b) => {
         const on = b.dataset.val === String(activeVal);
@@ -2495,6 +2535,7 @@
   }
 
   function renderLesson(opts) {
+    syncNarrationLanguageControls();
     const stages = getStagesFor(activeExpId);
     if (!stages.length) return;
     const isHi = prefs.uiLanguage === "hi";
@@ -2545,6 +2586,7 @@
 
     if (narration && !(opts && opts.preserveNarration)) {
       narration.load(narrationLoc(l, "voice"), 0);
+      if ($("narrationMeta")) $("narrationMeta").textContent = activeExpId === "hydaspes" ? "ElevenLabs · Roman Hinglish" : "Sentence narration engine";
     }
 
     if (runtime && runtime.getActiveExperience() && runtime.getActiveExperience().id === activeExpId) {
@@ -3325,12 +3367,12 @@
     if (labStudyOnly) setLabMode("3d", true);
     sound.unlock();
     if (narration) {
-      narration.setLanguage(prefs.narrationLanguage);
+      if (activeExpId !== "hydaspes") narration.setLanguage(prefs.narrationLanguage);
       narration.setSpeed(prefs.voiceRate);
       narration.setVolume(prefs.muted ? 0 : prefs.voiceVolume);
-      if (prefs.voiceName) narration.setVoice(prefs.voiceName);
+      if (activeExpId !== "hydaspes" && prefs.voiceName) narration.setVoice(prefs.voiceName);
     }
-    if (typeof runtime.setNarrationLanguage === "function") runtime.setNarrationLanguage(prefs.narrationLanguage);
+    if (activeExpId !== "hydaspes" && typeof runtime.setNarrationLanguage === "function") runtime.setNarrationLanguage(prefs.narrationLanguage);
     if (vrMode) setOrientationPref("landscape");
     const res = runtime.startCinematic();
     if (!res || !res.ok) {
