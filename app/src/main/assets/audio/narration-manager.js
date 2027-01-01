@@ -44,6 +44,8 @@
     let selectedVoice = "";
     let providerMode = "idle";
     let activeClipEl = null;
+    let activeClipUrl = "";
+    let activeClipText = "";
     let fallbackTimer = 0;
     let wordTimer = 0;
     let currentWords = [];
@@ -56,18 +58,79 @@
     let onCompleteCb = typeof opts.onComplete === "function" ? opts.onComplete : () => {};
     let onErrorCb = typeof opts.onError === "function" ? opts.onError : () => {};
 
-    function clearTimers() {
+    function clearTimers(preserveClip) {
       if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = 0; }
       if (wordTimer) { clearInterval(wordTimer); wordTimer = 0; }
       if (watchdogTimer) { clearTimeout(watchdogTimer); watchdogTimer = 0; }
-      if (activeClipEl) {
+      if (activeClipEl && !preserveClip) {
         try {
           activeClipEl.pause();
           activeClipEl.onended = null;
           activeClipEl.onerror = null;
+          activeClipEl.removeAttribute && activeClipEl.removeAttribute("src");
           activeClipEl.src = "";
+          activeClipEl.load && activeClipEl.load();
         } catch (_e) {}
         activeClipEl = null;
+      }
+    }
+
+    function finishClip(token) {
+      if (token !== activeToken || status !== "playing") return;
+      status = "idle";
+      clearTimers();
+      onCaptionCb({ text: "", active: false, language });
+      emitState("Completed");
+      fireComplete();
+    }
+
+    function failClip(message, token) {
+      if (token !== activeToken) return;
+      status = "idle";
+      clearTimers();
+      onCaptionCb({ text: "", active: false, language });
+      emitState("Audio unavailable");
+      fireError(message || "Hydaspes narration audio could not be played.", false);
+    }
+
+    function bindClipEvents(audioEl, token) {
+      audioEl.onended = () => finishClip(token);
+      audioEl.onerror = () => failClip("Hydaspes narration audio failed to load. Check the local MP3 asset.", token);
+    }
+
+    function playClip(url, captionText, playOpts) {
+      const clipUrl = String(url || "").trim();
+      const clipCaption = String(captionText || "").trim();
+      stop(true);
+      activeClipUrl = clipUrl;
+      activeClipText = clipCaption;
+      sentences = clipCaption ? [clipCaption] : [];
+      index = 0;
+      activeRunCallbacks = playOpts && (typeof playOpts.onComplete === "function" || typeof playOpts.onError === "function")
+        ? { onComplete: playOpts.onComplete, onError: playOpts.onError }
+        : null;
+      if (!clipUrl || typeof global.Audio !== "function") {
+        status = "idle";
+        emitState("Audio unavailable");
+        fireError("Hydaspes narration audio is unavailable on this device.", false);
+        return;
+      }
+      const token = ++activeToken;
+      try {
+        const audioEl = new global.Audio(clipUrl);
+        audioEl.preload = "auto";
+        audioEl.volume = volume;
+        audioEl.playbackRate = rate;
+        activeClipEl = audioEl;
+        providerMode = "audio-clip";
+        status = "playing";
+        bindClipEvents(audioEl, token);
+        onCaptionCb({ text: clipCaption, fullSentence: clipCaption, sentenceIndex: 0, total: 1, language: "hinglish", active: true });
+        emitState("ElevenLabs narration playing");
+        const p = audioEl.play();
+        if (p && typeof p.catch === "function") p.catch(() => failClip("Hydaspes narration playback was blocked or failed.", token));
+      } catch (_e) {
+        failClip("Hydaspes narration audio could not be started.", token);
       }
     }
 
@@ -304,18 +367,29 @@
       if (status !== "playing") return;
       activeToken++;
       status = "paused";
-      clearTimers();
-      const b = getBridge();
-      if (b && typeof b.stop === "function") b.stop();
-      if (global.speechSynthesis) global.speechSynthesis.cancel();
-      emitState((language === "hi" ? "विराम: वाक्य " : "Paused at sentence ") + (index + 1) + "/" + sentences.length);
+      if (providerMode === "audio-clip" && activeClipEl) {
+        try { activeClipEl.pause(); } catch (_e) {}
+      } else {
+        clearTimers();
+        const b = getBridge();
+        if (b && typeof b.stop === "function") b.stop();
+        if (global.speechSynthesis) global.speechSynthesis.cancel();
+      }
+      emitState(providerMode === "audio-clip" ? "Paused" : ((language === "hi" ? "विराम: वाक्य " : "Paused at sentence ") + (index + 1) + "/" + sentences.length));
     }
 
     function resume() {
-      if (sentences.length === 0) return;
-      if (status === "paused" || status === "idle") {
-        speakCurrentSentence();
+      if (providerMode === "audio-clip" && activeClipEl && status === "paused") {
+        const token = ++activeToken;
+        status = "playing";
+        bindClipEvents(activeClipEl, token);
+        emitState("ElevenLabs narration playing");
+        const p = activeClipEl.play();
+        if (p && typeof p.catch === "function") p.catch(() => failClip("Hydaspes narration could not resume.", token));
+        return;
       }
+      if (sentences.length === 0) return;
+      if (status === "paused" || status === "idle") speakCurrentSentence();
     }
 
     function stop(silent) {
@@ -323,6 +397,8 @@
       activeRunCallbacks = null;
       status = "idle";
       clearTimers();
+      activeClipUrl = "";
+      activeClipText = "";
       const b = getBridge();
       if (b && typeof b.stop === "function") b.stop();
       if (global.speechSynthesis) global.speechSynthesis.cancel();
@@ -331,6 +407,10 @@
     }
 
     function replaySentence() {
+      if (providerMode === "audio-clip" && activeClipUrl) {
+        playClip(activeClipUrl, activeClipText);
+        return;
+      }
       if (sentences.length === 0) return;
       speakCurrentSentence();
     }
@@ -357,6 +437,7 @@
 
     function setSpeed(r) {
       rate = Math.max(0.65, Math.min(1.5, Number(r) || 1.0));
+      if (activeClipEl) activeClipEl.playbackRate = rate;
       const b = getBridge();
       if (b && typeof b.setSpeechRate === "function") b.setSpeechRate(rate);
       emitState();
@@ -442,6 +523,7 @@
       splitSentences,
       load,
       play,
+      playClip,
       pause,
       resume,
       stop,
