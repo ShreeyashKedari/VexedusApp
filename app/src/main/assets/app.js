@@ -1837,7 +1837,7 @@
     getBridge: bridge,
     getAudio: () => sound,
     resolveStageClip: () => activeExpId === "hydaspes"
-      ? "audio/hydaspes/hyd-" + String(getStageIndex("hydaspes") + 1).padStart(2, "0") + ".mp3"
+      ? "audio/hydaspes/hyd-" + String(getStageIndex("hydaspes") + 1).padStart(2, "0") + ".ogg"
       : null,
     onState(st) {
       const playing = st.status === "playing";
@@ -1878,7 +1878,7 @@
     if (activeExpId === "hydaspes") {
       const stage = getStagesFor("hydaspes")[getStageIndex("hydaspes")];
       const caption = stage && stage.voice ? stage.voice : String(text || "");
-      const clip = "audio/hydaspes/hyd-" + String(getStageIndex("hydaspes") + 1).padStart(2, "0") + ".mp3";
+      const clip = "audio/hydaspes/hyd-" + String(getStageIndex("hydaspes") + 1).padStart(2, "0") + ".ogg";
       narration.playClip(clip, caption);
       return;
     }
