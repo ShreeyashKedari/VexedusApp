@@ -539,7 +539,7 @@
         return;
       }
       tmpBaseInvQ.copy(baseHeadQ).invert();
-      tmpDeltaQ.copy(tmpBaseInvQ).multiply(tmpSensorQ).invert();
+      tmpDeltaQ.copy(tmpBaseInvQ).multiply(tmpSensorQ);
       headDeltaQ.slerp(tmpDeltaQ, 0.22);
     }
 
