@@ -22,8 +22,8 @@
   });
 
   const MIN_COUNTDOWN_SEC = 5;
-  const MAX_COUNTDOWN_SEC = 10;
-  const DEFAULT_COUNTDOWN_SEC = 6;
+  const MAX_COUNTDOWN_SEC = 15;
+  const DEFAULT_COUNTDOWN_SEC = 12;
 
   function clampCountdownSec(val) {
     const n = Math.round(Number(val));
