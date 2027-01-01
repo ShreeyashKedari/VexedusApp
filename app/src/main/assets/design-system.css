@@ -1884,7 +1884,14 @@ body.vr-active .lab-live-caption { display: none !important; }
 
 /* Autonomous VR Preparation & Zero-Clutter HUD (Milestone B) */
 .vr-hud.vr-autonomous .vr-controls {
+  display: flex !important;
+}
+.vr-hud.vr-autonomous #vrPrevious,
+.vr-hud.vr-autonomous #vrNext {
   display: none !important;
+}
+.vr-hud.vr-autonomous #vrRecenter {
+  min-width: 112px;
 }
 .vr-prep-overlay {
   position: absolute;
