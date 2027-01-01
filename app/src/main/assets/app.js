@@ -1858,7 +1858,7 @@
       if (lbl) lbl.textContent = playing ? (isUiHi ? "रोकें" : "Pause") : paused ? (isUiHi ? "जारी" : "Resume") : (isUiHi ? "सुनें" : "Narrate");
       if (use) use.setAttribute("href", playing ? "#i-pause" : "#i-play");
       if ($("narrationStatus")) $("narrationStatus").textContent = st.message || (playing ? (isNarrHi ? "बोल रहा है…" : "Narrating…") : (isUiHi ? "ऑडियो गाइड तैयार" : "Audio guide ready"));
-      updateNarrationPreview((playing || paused) && st.currentSentence
+      updateNarrationPreview(activeExpId !== "hydaspes" && (playing || paused) && st.currentSentence
         ? ((isNarrHi ? "वाक्य " : "Sentence ") + (st.sentenceIndex + 1) + "/" + st.totalSentences + ": " + st.currentSentence)
         : "");
     },
