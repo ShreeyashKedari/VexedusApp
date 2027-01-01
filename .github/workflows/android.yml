@@ -27,6 +27,7 @@ jobs:
               *sorted((assets / "audio").glob("*.js")),
               *sorted((assets / "engine").glob("*.js")),
               *sorted((assets / "experiences").glob("*.js")),
+              *sorted((assets / "experiences" / "hydaspes").glob("*.js")),
               *sorted((assets / "neurosync").glob("*.js")),
           ]
           for p in files:
@@ -42,10 +43,10 @@ jobs:
                   raise SystemExit(f"Missing local asset reference: {ref}")
           print("Asset references and line separators OK:", len(files), "files")
           PY
-          for f in app/src/main/assets/sound.js app/src/main/assets/audio/*.js app/src/main/assets/engine/*.js app/src/main/assets/experiences/*.js app/src/main/assets/neurosync/*.js app/src/main/assets/app.js; do
+          for f in app/src/main/assets/sound.js app/src/main/assets/audio/*.js app/src/main/assets/engine/*.js app/src/main/assets/experiences/*.js app/src/main/assets/experiences/hydaspes/*.js app/src/main/assets/neurosync/*.js app/src/main/assets/app.js; do
             node --check "$f"
           done
-          node --test tests/neurosync.test.js tests/v15-systems.test.js tests/cinematic-engine.test.js tests/milestone-b.test.js
+          node --test tests/neurosync.test.js tests/v15-systems.test.js tests/cinematic-engine.test.js tests/milestone-b.test.js tests/hydaspes-upgrade.test.js
           python3 blender/validate_manifest.py docs/assets-manifest.json
           python3 blender/validate_glb.py blender/fixtures/pipeline_test_rig.glb --tier low --require-skin --require-animation
           for m in app/src/main/assets/models/war_elephant_rig.glb app/src/main/assets/models/macedonian_hoplite_rig.glb app/src/main/assets/models/indian_warrior_rig.glb app/src/main/assets/models/warhorse_anim.glb; do

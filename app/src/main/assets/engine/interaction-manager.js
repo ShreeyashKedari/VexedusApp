@@ -108,35 +108,40 @@
         const isSelected = hasSelection && list.includes(eid);
         const isIsolatedOut = isolatedId && isolatedId !== eid;
         const isCut = !!o.cutaway && cutawayIds.includes(eid);
+        const noDim = !!o.noDim;
+        const emInt = typeof o.emissiveIntensity === "number" ? o.emissiveIntensity : 0.55;
 
         entry.meshes.forEach((m) => {
           m.visible = !entry.hidden && !isIsolatedOut;
           const mat = m.material;
           if (!mat) return;
+          const isCustomShader = !!mat.isShaderMaterial;
           if (isCut) {
             mat.transparent = true;
             mat.depthWrite = false;
             mat.opacity = isSelected ? 0.36 : 0.18;
+          } else if (isCustomShader || noDim) {
+            // Preserve solid opaque PBR armies and custom GLSL shaders intact
           } else if (hasSelection && !isSelected) {
             mat.transparent = true;
             mat.depthWrite = true;
-            mat.opacity = isCut ? 0.38 : 0.52;
+            mat.opacity = 0.52;
           } else {
             mat.transparent = m.userData.vxBaseTransparent;
             mat.depthWrite = !m.userData.vxBaseTransparent || m.userData.vxBaseOpacity > 0.9;
             mat.opacity = m.userData.vxBaseOpacity;
           }
           if (mat.emissive) {
-            if (isSelected) {
+            if (isSelected && emInt > 0.001) {
               const accentHex = o.accentResolver ? o.accentResolver(eid) : 0x2a5464;
               mat.emissive.setHex(accentHex);
-              mat.emissiveIntensity = 0.55;
+              mat.emissiveIntensity = emInt;
             } else {
               mat.emissive.setHex(m.userData.vxBaseEmissive || 0x000000);
               mat.emissiveIntensity = m.userData.vxBaseEmissiveInt || 0;
             }
           }
-          mat.needsUpdate = true;
+          if (!isCustomShader) mat.needsUpdate = true;
         });
       });
     }

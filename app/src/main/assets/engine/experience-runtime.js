@@ -43,8 +43,9 @@
   };
 
   function normalizeQualityTier(tier) {
-    if (tier === "mobile") return "low";
-    if (tier === "balanced") return "medium";
+    if (tier === "mobile" || tier === "android_vr") return "low";
+    if (tier === "balanced" || tier === "android_standard") return "medium";
+    if (tier === "desktop_high") return "high";
     return QUALITY_PRESETS[tier] ? tier : "medium";
   }
 
@@ -457,7 +458,11 @@
       interactMgr.applyVisualState(selectedEntities, {
         cutaway: cutawayActive,
         cutawayIds: activeExperience.cutawayEntityIds || [],
-        accentResolver: activeExperience.accentResolver || null
+        accentResolver: activeExperience.accentResolver || null,
+        noDim: !!activeExperience.noDimUnselected,
+        emissiveIntensity: typeof activeExperience.highlightEmissiveIntensity === "number"
+          ? activeExperience.highlightEmissiveIntensity
+          : 0.55
       });
     }
 
@@ -523,6 +528,7 @@
 
       const api = {
         THREE,
+        renderer,
         scene,
         envRoot,
         root: activeRoot,
@@ -684,6 +690,8 @@
           renderer.setViewport(half, 0, w - half, h); renderer.setScissor(half, 0, w - half, h);
           renderer.render(scene, stereo.cameraR);
           renderer.setScissorTest(false);
+        } else if (activeCtx && typeof activeCtx.renderFrame === "function") {
+          activeCtx.renderFrame(renderer, scene, camCtrl.camera);
         } else {
           renderer.render(scene, camCtrl.camera);
         }
@@ -711,6 +719,7 @@
       const mem = (typeof performance !== "undefined" && performance.memory)
         ? Number((performance.memory.usedJSHeapSize / (1024 * 1024)).toFixed(2))
         : null;
+      const customStats = activeCtx && typeof activeCtx.getLastRenderStats === "function" ? activeCtx.getLastRenderStats() : null;
       return {
         experienceId: activeExperience ? activeExperience.id : null,
         qualityTier: normalizeQualityTier(qualityTier),
@@ -722,8 +731,8 @@
         p95FrameMs: Number(p95FrameMs.toFixed(2)),
         maxStallMs: Number(maxStallMs.toFixed(2)),
         jsHeapMB: mem,
-        drawCalls: renderer && renderer.info && renderer.info.render ? renderer.info.render.calls : 0,
-        triangles: renderer && renderer.info && renderer.info.render ? renderer.info.render.triangles : 0,
+        drawCalls: (customStats && customStats.drawCalls > 0) ? customStats.drawCalls : (renderer && renderer.info && renderer.info.render ? renderer.info.render.calls : 0),
+        triangles: (customStats && customStats.triangles > 0) ? customStats.triangles : (renderer && renderer.info && renderer.info.render ? renderer.info.render.triangles : 0),
         geometries: renderer && renderer.info && renderer.info.memory ? renderer.info.memory.geometries : 0,
         textures: renderer && renderer.info && renderer.info.memory ? renderer.info.memory.textures : 0
       };
@@ -743,6 +752,7 @@
       vrMode = !!on;
       lastVrAspect = 0;
       if (camCtrl) camCtrl.setVrMode(vrMode);
+      if (activeCtx && typeof activeCtx.onVrChange === "function") activeCtx.onVrChange(vrMode);
       resize();
     }
 

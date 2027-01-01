@@ -1865,7 +1865,8 @@
     onCaption(cap) {
       const vrEl = $("vrCaption");
       const liveEl = $("labLiveCaption");
-      if (activeExpId === "hydaspes") {
+      const def = activeExpDef();
+      if (activeExpId === "hydaspes" || (def && def.captionFree === true)) {
         if (vrEl) { vrEl.classList.remove("show"); vrEl.style.display = "none"; }
         if (liveEl) { liveEl.classList.add("hide"); liveEl.style.display = "none"; }
         return;
