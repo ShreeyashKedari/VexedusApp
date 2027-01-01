@@ -1836,9 +1836,17 @@
     language: prefs.narrationLanguage,
     getBridge: bridge,
     getAudio: () => sound,
-    resolveStageClip: () => activeExpId === "hydaspes"
-      ? "audio/hydaspes/hyd-" + String(getStageIndex("hydaspes") + 1).padStart(2, "0") + ".ogg"
-      : null,
+    resolveStageClip: (scriptText, playOpts) => {
+      if (activeExpId !== "hydaspes") return null;
+      const stages = getStagesFor("hydaspes");
+      const requestedIndex = playOpts && Number.isInteger(playOpts.stageIndex) ? playOpts.stageIndex : -1;
+      const script = String(scriptText || "").trim();
+      const matchedIndex = requestedIndex >= 0 && requestedIndex < stages.length
+        ? requestedIndex
+        : stages.findIndex((stage) => String(stage.voice || "").trim() === script || String(stage.voiceHi || "").trim() === script);
+      if (matchedIndex < 0 || matchedIndex >= stages.length) return null;
+      return "audio/hydaspes/hyd-" + String(matchedIndex + 1).padStart(2, "0") + ".ogg";
+    },
     onState(st) {
       const playing = st.status === "playing";
       const paused = st.status === "paused";
@@ -1850,13 +1858,20 @@
       if (lbl) lbl.textContent = playing ? (isUiHi ? "रोकें" : "Pause") : paused ? (isUiHi ? "जारी" : "Resume") : (isUiHi ? "सुनें" : "Narrate");
       if (use) use.setAttribute("href", playing ? "#i-pause" : "#i-play");
       if ($("narrationStatus")) $("narrationStatus").textContent = st.message || (playing ? (isNarrHi ? "बोल रहा है…" : "Narrating…") : (isUiHi ? "ऑडियो गाइड तैयार" : "Audio guide ready"));
-      updateNarrationPreview((playing || paused) && st.currentSentence
+      updateNarrationPreview(activeExpId !== "hydaspes" && (playing || paused) && st.currentSentence
         ? ((isNarrHi ? "वाक्य " : "Sentence ") + (st.sentenceIndex + 1) + "/" + st.totalSentences + ": " + st.currentSentence)
         : "");
     },
     onCaption(cap) {
       const vrEl = $("vrCaption");
       const liveEl = $("labLiveCaption");
+      if (activeExpId === "hydaspes") {
+        if (vrEl) { vrEl.classList.remove("show"); vrEl.style.display = "none"; }
+        if (liveEl) { liveEl.classList.add("hide"); liveEl.style.display = "none"; }
+        return;
+      }
+      if (vrEl) vrEl.style.display = "";
+      if (liveEl) liveEl.style.display = "";
       if (vrMode && vrEl) {
         if (cap.active && cap.text) { vrEl.textContent = cap.text; vrEl.classList.add("show"); }
         else vrEl.classList.remove("show");
@@ -2541,6 +2556,11 @@
     const isHi = prefs.uiLanguage === "hi";
     const stageIdx = getStageIndex(activeExpId);
     const l = stages[stageIdx];
+    const vrCaptionEl = $("vrCaption");
+    const liveCaptionEl = $("labLiveCaption");
+    const hideHydaspesCaptions = activeExpId === "hydaspes";
+    if (vrCaptionEl) { vrCaptionEl.classList.remove("show"); vrCaptionEl.style.display = hideHydaspesCaptions ? "none" : ""; }
+    if (liveCaptionEl) { liveCaptionEl.classList.add("hide"); liveCaptionEl.style.display = hideHydaspesCaptions ? "none" : ""; }
     const seen = getSeenSet(activeExpId);
     const prevCount = seen.size;
     seen.add(stageIdx);
