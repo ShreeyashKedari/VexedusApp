@@ -87,11 +87,14 @@
 
     function failClip(message, token) {
       if (token !== activeToken || status !== "playing") return;
-      status = "idle";
       clearTimers();
       onCaptionCb({ text: "", active: false, language });
-      emitState("Audio unavailable");
-      fireError(message || "Hydaspes narration audio could not be played.", false);
+      // Keep narration functional when a packaged recording is absent or cannot decode.
+      // The exact same approved stage script is retained for the native/Web Speech fallback.
+      providerMode = "tts-fallback";
+      status = "idle";
+      emitState("Recording unavailable — using device voice");
+      speakCurrentSentence();
     }
 
     function bindClipEvents(audioEl, token) {
