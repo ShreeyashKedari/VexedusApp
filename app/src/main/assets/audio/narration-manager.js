@@ -34,6 +34,7 @@
     const getBridge = typeof opts.getBridge === "function" ? opts.getBridge : () => (global.Vexedus || null);
     const getAudio = typeof opts.getAudio === "function" ? opts.getAudio : () => (global.VexedusAudio || null);
     const resolveClipUrl = typeof opts.resolveClipUrl === "function" ? opts.resolveClipUrl : null;
+    const resolveStageClip = typeof opts.resolveStageClip === "function" ? opts.resolveStageClip : null;
 
     let sentences = [];
     let index = 0;
@@ -351,6 +352,11 @@
 
     function play(scriptText, playOpts) {
       if (typeof scriptText === "string" && scriptText.trim()) {
+        const stageClip = resolveStageClip ? resolveStageClip(scriptText) : null;
+        if (stageClip) {
+          playClip(stageClip, scriptText, playOpts);
+          return;
+        }
         load(scriptText, 0);
       }
       activeRunCallbacks = playOpts && (typeof playOpts.onComplete === "function" || typeof playOpts.onError === "function")
@@ -444,7 +450,8 @@
     }
 
     function setVolume(v) {
-      volume = Math.max(0, Math.min(1, Number(v) || 1));
+      const nextVolume = Number(v);
+      volume = Number.isFinite(nextVolume) ? Math.max(0, Math.min(1, nextVolume)) : 1;
       const b = getBridge();
       if (b && typeof b.setNarrationVolume === "function") b.setNarrationVolume(volume);
       if (activeClipEl) activeClipEl.volume = volume;
