@@ -54,7 +54,7 @@
     labBackdrop: "light",      // "light" | "slate"
     vrCaptionSize: "standard", // "standard" | "large"
     vrAutoNarrate: true,
-    vrCountdownSec: 6,         // 5..10s headset-insertion countdown before autonomous VR
+    vrCountdownSec: 12,        // 5..15s headset-insertion countdown before autonomous VR
     defaultBeat: true,
     onboardingDone: false
   };
@@ -135,7 +135,7 @@
     const narrLang = prefs.narrationLanguage === "hi" ? "hi" : "en";
     prefs.uiLanguage = uiLang;
     prefs.narrationLanguage = narrLang;
-    prefs.vrCountdownSec = Math.max(5, Math.min(10, Math.round(Number(prefs.vrCountdownSec) || 6)));
+    prefs.vrCountdownSec = Math.max(5, Math.min(15, Math.round(Number(prefs.vrCountdownSec) || 12)));
     root.lang = uiLang;
     root.dataset.theme = prefs.theme;
     root.dataset.textScale = prefs.textScale;
@@ -2023,7 +2023,7 @@
 
   bindSegMini("setThemeCtrl", () => prefs.theme, (v) => { prefs.theme = v; showToast(v === "light" ? "Atlas Light theme" : "Obsidian Dark theme"); });
   bindSegMini("setVrCountdownCtrl", () => prefs.vrCountdownSec, (v) => {
-    prefs.vrCountdownSec = Math.max(5, Math.min(10, Number(v) || 6));
+    prefs.vrCountdownSec = Math.max(5, Math.min(15, Number(v) || 12));
     if (vrFlow) vrFlow.setCountdownSec(prefs.vrCountdownSec);
     showToast("VR countdown: " + prefs.vrCountdownSec + "s");
   });
@@ -3404,7 +3404,7 @@
   }
 
   vrFlow = window.VexedusVrFlow ? window.VexedusVrFlow.createController({
-    countdownSec: prefs.vrCountdownSec || 6,
+    countdownSec: prefs.vrCountdownSec || 12,
     onState(snap) {
       renderVrPrepOverlay(snap);
     },
