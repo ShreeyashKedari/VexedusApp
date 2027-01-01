@@ -240,9 +240,9 @@ test("ExperienceRuntime keeps UI language and narration language completely inde
 
 test("VrFlow enforces 5-15s countdown bounds, skip, cancel cleanup, and exit", () => {
   assert.equal(VrFlow.clampCountdownSec(1), 5);
-  assert.equal(VrFlow.clampCountdownSec(20), 10);
+  assert.equal(VrFlow.clampCountdownSec(20), 15);
   assert.equal(VrFlow.clampCountdownSec(7), 7);
-  assert.equal(VrFlow.clampCountdownSec("bad"), 6);
+  assert.equal(VrFlow.clampCountdownSec("bad"), 12);
 
   let tickFn = null;
   let cleared = 0;
