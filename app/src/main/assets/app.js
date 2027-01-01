@@ -1836,6 +1836,9 @@
     language: prefs.narrationLanguage,
     getBridge: bridge,
     getAudio: () => sound,
+    resolveStageClip: () => activeExpId === "hydaspes"
+      ? "audio/hydaspes/hyd-" + String(getStageIndex("hydaspes") + 1).padStart(2, "0") + ".mp3"
+      : null,
     onState(st) {
       const playing = st.status === "playing";
       const paused = st.status === "paused";
@@ -3364,12 +3367,12 @@
     if (labStudyOnly) setLabMode("3d", true);
     sound.unlock();
     if (narration) {
-      narration.setLanguage(prefs.narrationLanguage);
+      if (activeExpId !== "hydaspes") narration.setLanguage(prefs.narrationLanguage);
       narration.setSpeed(prefs.voiceRate);
       narration.setVolume(prefs.muted ? 0 : prefs.voiceVolume);
-      if (prefs.voiceName) narration.setVoice(prefs.voiceName);
+      if (activeExpId !== "hydaspes" && prefs.voiceName) narration.setVoice(prefs.voiceName);
     }
-    if (typeof runtime.setNarrationLanguage === "function") runtime.setNarrationLanguage(prefs.narrationLanguage);
+    if (activeExpId !== "hydaspes" && typeof runtime.setNarrationLanguage === "function") runtime.setNarrationLanguage(prefs.narrationLanguage);
     if (vrMode) setOrientationPref("landscape");
     const res = runtime.startCinematic();
     if (!res || !res.ok) {
