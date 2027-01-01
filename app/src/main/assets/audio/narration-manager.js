@@ -87,19 +87,17 @@
 
     function failClip(message, token) {
       if (token !== activeToken || status !== "playing") return;
-      clearTimers();
-      onCaptionCb({ text: "", active: false, language });
-      // Keep narration functional when a packaged recording is absent or cannot decode.
-      // The exact same approved stage script is retained for the native/Web Speech fallback.
-      providerMode = "tts-fallback";
       status = "idle";
-      emitState("Recording unavailable — using device voice");
-      speakCurrentSentence();
+      clearTimers();
+      onCaptionCb({ text: "", active: false, language: "hinglish" });
+      providerMode = "audio-error";
+      emitState("Hydaspes recording unavailable");
+      fireError(message || "Hydaspes ElevenLabs recording could not be played.", false);
     }
 
     function bindClipEvents(audioEl, token) {
       audioEl.onended = () => finishClip(token);
-      audioEl.onerror = () => failClip("Hydaspes narration audio failed to load. Check the local MP3 asset.", token);
+      audioEl.onerror = () => failClip("Hydaspes narration audio failed to load. Check the local OGG asset.", token);
     }
 
     function playClip(url, captionText, playOpts) {
